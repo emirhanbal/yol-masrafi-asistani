@@ -20,11 +20,13 @@ type Taslak = {
   sablon: GecmisTalep | null; gunSablondan: boolean; litreSablondan: boolean
   /** Gerçek forma yazıldığı gün; ay değişince yeni taslak açılır. */
   bitti: string | null
+  /** Kullanıcı bilgileri temizledi; sayfa yenilense de geçen talepten doldurulmaz. */
+  temiz: boolean
 }
 
 const TASLAK = 'yol-masrafi-taslak'
 const simdi = new Date()
-const BOS: Taslak = { yil: simdi.getFullYear(), ay: simdi.getMonth() + 1, proje: '', gunler: [], km: '', tuketim: '', litre: '', kalemler: [], ilkGorsel: null, sablon: null, gunSablondan: false, litreSablondan: false, bitti: null }
+const BOS: Taslak = { yil: simdi.getFullYear(), ay: simdi.getMonth() + 1, proje: '', gunler: [], km: '', tuketim: '', litre: '', kalemler: [], ilkGorsel: null, sablon: null, gunSablondan: false, litreSablondan: false, bitti: null, temiz: false }
 
 /** Geçen talep, bu ay için hazır taslağa dönüşür. Fişler taşınmaz: tutarlar o aya aittir. */
 function sablondan(g: GecmisTalep, ayIcin = sonrakiAy(g.yil, g.ay)): Taslak {
@@ -61,8 +63,8 @@ export function App() {
         setGecmis(g)
         setProjeListesi(p)
         // Geçen aydan bilinenler hazır gelsin.
-        const yeniGerek = (e: Taslak) => (e.bitti ? e.bitti.slice(0, 7) !== bugun().slice(0, 7) : !e.gunler.length && !e.kalemler.length && !e.litre && !e.sablon)
-        setT((e) => (g[0] && yeniGerek(e) ? sablondan(g[0]) : { ...e, km: e.km || h.km, tuketim: e.tuketim || h.tuketim, proje: e.proje || h.sonProjeler.join(' ve ') }))
+        const yeniGerek = (e: Taslak) => !e.temiz && (e.bitti ? e.bitti.slice(0, 7) !== bugun().slice(0, 7) : !e.gunler.length && !e.kalemler.length && !e.litre && !e.sablon)
+        setT((e) => (g[0] && yeniGerek(e) ? sablondan(g[0]) : e.temiz ? e : { ...e, km: e.km || h.km, tuketim: e.tuketim || h.tuketim, proje: e.proje || h.sonProjeler.join(' ve ') }))
       })
       .catch((h: Error) => setHata(h.message))
   }, [])
@@ -173,6 +175,7 @@ export function App() {
             yaz({ bitti: bugun() })
             void api.projeler().then(setProjeListesi).catch(() => {})
           }}
+          temizle={() => uygula({ ...BOS, yil: t.yil, ay: t.ay, temiz: true })}
           sifirla={() => uygula(gecmis[0] ? sablondan(gecmis[0]) : { ...BOS, km: hafiza?.km ?? '', tuketim: hafiza?.tuketim ?? '' })}
         />
       </main>

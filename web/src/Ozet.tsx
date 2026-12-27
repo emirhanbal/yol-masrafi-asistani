@@ -15,6 +15,7 @@ type P = {
   hafizaYaz: (d: Partial<Hafiza>) => void
   basladi: RefObject<number>
   sifirla: () => void
+  temizle: () => void
   gercekBasladi: () => void
   gercekBitti: () => void
 }
@@ -35,7 +36,7 @@ function Kopyala({ metin, ad }: { metin: string; ad: string }) {
   )
 }
 
-export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, hafizaYaz, basladi, sifirla, gercekBasladi, gercekBitti }: P) {
+export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, hafizaYaz, basladi, sifirla, temizle, gercekBasladi, gercekBitti }: P) {
   const [form, setForm] = useState<FormDurumu | null>(null)
   const [hata, setHata] = useState('')
   const v = formVerisi(girdi)
@@ -94,6 +95,7 @@ export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, haf
         <button type="button" className="dugme buyuk" disabled={engel || calisiyor || !formUrlVar} onClick={() => void doldur('gercek')}>Masraf formunu doldur</button>
         {!formUrlVar && <p className="ipucu">Masraf sitesinin adresi .env dosyasında yok (FORM_URL).</p>}
         <button type="button" className="dugme ikincil" disabled={engel || calisiyor} onClick={() => void doldur('sahte')}>Sahte formda dene</button>
+        <button type="button" className="dugme ikincil" onClick={() => window.confirm('Proje, günler, mesafe, yakıt ve fişler silinsin mi? Geçmiş taleplerin silinmez.') && temizle()}>Girilen bilgileri temizle</button>
         {hata && <p className="uyari kirmizi" role="alert">{hata}</p>}
         <AnimatePresence>
           {form && form.asama !== 'bos' && (

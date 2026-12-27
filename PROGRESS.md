@@ -25,7 +25,7 @@
 - [x] 2. Arayüz
 - [x] 3. Harita ve yakıt fiyatı
 - [x] 4. Fiş okuma + evaluation
-- [ ] 5. Sahte form ve Playwright (tamam), sonra gerçek site (ilk deneme yapıldı, düzeltmeler ikinci denemeyi bekliyor)
+- [ ] 5. Sahte form ve Playwright (tamam), sonra gerçek site (ilk deneme yapıldı, form doluyor; ana sayfadan otomatik geçişin son düzeltmesi denenmeyi bekliyor)
 - [ ] 6. README (tamam), video demo (tamam), teslim
 
 ## Günlük
@@ -63,3 +63,10 @@
 - Geçiş dört yolla yeniden yazıldı: menü bağlantısı, adres, menü yazısı, yeniden yükleme. Ana sayfada artık "kullanıcı yazıyor olabilir" engeli aranmıyor. Adımlar ize yazılıyor.
 - Ayrı "projeleri siteden getir" düğmesi kullanıcı isteğiyle kaldırıldı; liste form doldururken sessizce yenileniyor.
 - Talep artık form bitince değil, düğmeye basılınca geçmişe giriyor.
+
+### 28.12.2026
+**Gerçek sitedeki üçüncü deneme**
+- Form yine doldu, ama masraf sayfasını yine kullanıcı açtı. İzde dört geçiş yolundan hiçbiri yoktu: sorun yollarda değildi, sıra onlara hiç gelmiyordu.
+- En olası neden: uygulama her turda sayfadaki bütün çerçevelere bakıyor. Yüklenmemiş gömülü bir çerçeve (duyurudaki video gibi) hiç yanıt vermiyor ve döngü orada bekliyor; sayfa değişince çözülüyor. Playwright ile üretildi, sahte siteye eklendi, test eski kodla kaldı, yeni kodla geçti. Gerçek ana sayfada böyle bir çerçeve olduğu giriş yapılmadan doğrulanamadı.
+- Çerçeve denetimlerine süre sınırı kondu. Ana sayfadaki bir şifre kutusu ya da girişten önce basılmış bir düğme de artık geçişi durdurmuyor. Yanıt vermeyen çerçeve ve ana sayfa ize yazılıyor.
+- İstek üzerine "Girilen bilgileri temizle" düğmesi eklendi.

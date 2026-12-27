@@ -98,6 +98,11 @@ describe.concurrent('form doldurucu', () => {
     // Proje listesi doldururken sessizce öğrenilir; parça parça yüklense de tamdır.
     expect(liste).toHaveLength(76)
   })
+  it('ana sayfada yüklenmeyen gömülü video ve şifre kutusu olsa da takılmaz', async () => {
+    const { d, sayfa } = await calistir(`${taban}?varyant=cerceve#/masraf`, 'Sahil Yolu')
+    expect(d, d.mesaj).toMatchObject({ asama: 'bitti' })
+    expect(sayfa).toMatchObject({ tip: 'Aylık yol masrafı', proje: 'Sahil Yolu', yasak: 0 })
+  })
   it('proje listede yoksa kullanıcıya sorar', async () => {
     const { d, sayfa } = await calistir(taban, 'Olmayan', 'Onay Merkezi')
     expect(d, d.mesaj).toMatchObject({ asama: 'bitti' })

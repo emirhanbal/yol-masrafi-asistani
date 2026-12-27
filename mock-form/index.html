@@ -67,7 +67,9 @@
   const ozelHepsi = varyant === 'ozel'
   // "zor": girişten sonra ana sayfaya düşer, ilk dönüşü geri çevirir, seçili masraf tipini bir kez siler, uzun listeyi parça parça yükler.
   // "menu": ayrıca adres elle değişince ana sayfaya döner, yalnızca (kapalı) menüdeki bağlantı çalışır.
-  const zor = varyant === 'zor' || varyant === 'menu'
+  // "cerceve": ana sayfada hiç yüklenmeyen gömülü video ve görünen bir şifre kutusu vardır (duyuru sayfalarındaki gibi).
+  const zor = ['zor', 'menu', 'cerceve'].includes(varyant)
+  if (varyant === 'cerceve') $('#anasayfa').insertAdjacentHTML('beforeend', '<input type="password" aria-label="Yeni şifre"><div style="height:6000px"></div><iframe loading="lazy" src="about:blank?video" title="Duyuru videosu"></iframe><iframe loading="lazy" src="/sahte-form/?video" title="Duyuru videosu 2"></iframe>')
   let menuden = false
   $('#menu').onclick = () => { menuden = true }
   const veri = {

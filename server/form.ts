@@ -253,12 +253,37 @@ async function metinYaz(el: ElementHandle<Element>, adaylar: string[], dogru: (o
 
 const metniGorunen = async (kare: Frame, metin: string) => {
   // Menüde aynı adlı bağlantı olabilir: sekme önce gelir.
-  const hepsi = [...(await kare.$$('[role=tab], .nav-tabs a, .tabs a')), ...(await kare.$$('a, button, [role=tab], [role=button], [role=menuitem], li, span, input[type=button]'))]
-  for (const h of hepsi) {
-    const m = await h.evaluate((e) => (e.tagName === 'INPUT' ? (e as HTMLInputElement).value : (e.textContent ?? ''))).catch(() => '')
-    if (dugmeAdi(m) === sade(metin) && (await h.isVisible().catch(() => false))) return h as ElementHandle<Element>
+  const oku = (e: Element) => (e instanceof HTMLInputElement ? e.value : (e.textContent ?? ''))
+  for (const secici of ['[role=tab], .nav-tabs a, .tabs a', 'a, button, [role=tab], [role=button], [role=menuitem], li, span, input[type=button]']) {
+    // Önce bütün yazılar tek seferde okunur: uzun sayfada öğe öğe sormak çok yavaş.
+    const metinler = await kare.$$eval(secici, (l) => l.map((e) => (e instanceof HTMLInputElement ? e.value : (e.textContent ?? '')).slice(0, 200)))
+    if (!metinler.some((m) => dugmeAdi(m) === sade(metin))) continue
+    const ogeler = await kare.$$(secici)
+    for (const [i, m] of metinler.entries()) {
+      const h = ogeler[i] as ElementHandle<Element> | undefined
+      if (!h || dugmeAdi(m) !== sade(metin)) continue
+      // Arada sayfa değişmiş olabilir: yazı yeniden denetlenir.
+      if (dugmeAdi(await h.evaluate(oku).catch(() => '')) === sade(metin) && (await h.isVisible().catch(() => false))) return h
+    }
   }
   return null
+}
+
+/** Yüklenmemiş gömülü çerçeve (duyurudaki video gibi) hiç yanıt vermez; beklenmeden geçilir. */
+async function sinirli<T>(is: Promise<T>, yedek: T, gecikti: () => void = () => {}, ms = 2000): Promise<T> {
+  let z: NodeJS.Timeout | undefined
+  const sure = new Promise<T>((r) => { z = setTimeout(() => { gecikti(); r(yedek) }, ms) })
+  try {
+    return await Promise.race([is, sure])
+  } finally {
+    clearTimeout(z)
+  }
+}
+
+const ANA_SAYFA = /(home|dashboard|anasayfa|main|index)\/?$/i
+const anaSayfada = (adres: string) => {
+  const u = new URL(adres)
+  return ANA_SAYFA.test((u.pathname + u.hash).split('?')[0]!)
 }
 
 /** Adres masraf sayfasını mı gösteriyor? "#/yol" biçimindeki adresleri de karşılaştırır. */
@@ -357,27 +382,40 @@ export class FormDoldurucu {
     let adres = ''
     let adresZamani = 0
     let basildi = 0
+    let sifreAdresi = ''
+    const yanitsiz = () => not('yanitsiz-cerceve')
     const not = (s: string) => { if (this.#gecis.at(-1) !== s && this.#gecis.length < 40) this.#gecis.push(s) }
     while (Date.now() < son) {
       const sayfa = this.sayfa
       if (!sayfa || sayfa.isClosed()) throw new Error('Tarayıcı kapatıldı')
       try {
+        const simdi = sayfa.url()
         // Yalnızca şifre alanının görünüp görünmediğine bakılır; değeri okunmaz.
-        const sifreVar = (await Promise.all(sayfa.frames().map((f) => f.locator('input[type=password]').first().isVisible().catch(() => false)))).some(Boolean)
-        if (sifreVar) {
+        const kareler = await Promise.all(sayfa.frames().map(async (f) => ({ f, sifre: await sinirli<boolean | null>(f.locator('input[type=password]').first().isVisible().catch(() => false), null, yanitsiz) })))
+        // Girişten sonra varılan ana sayfadaki şifre kutusu (şifre değiştirme gibi) giriş ekranı sayılmaz.
+        const girisSonrasiAna = girisGoruldu && simdi !== sifreAdresi && anaSayfada(simdi) && !yerinde(simdi, url)
+        if (kareler.some((k) => k.sifre) && !girisSonrasiAna) {
           girisGoruldu = true
+          sifreAdresi = simdi
           not('sifre-ekrani')
           // Yanlış şifre gibi durumlarda deneme hakkı giriş bitmeden tükenmesin.
           donus = 0
+          // Girişten önce basılmış bir düğme, giriş sonrasında geçişi durdurmasın.
+          basildi = 0
+          sekmeZamani = 0
         } else {
-          for (const f of sayfa.frames()) {
-            if (await alan(f, ['DocumentNumber', 'Document Number'])) {
+          if (girisSonrasiAna) {
+            not('ana-sayfa')
+            basildi = 0
+          }
+          const saglam = kareler.filter((k) => k.sifre !== null).map((k) => k.f)
+          for (const f of saglam) {
+            if (await sinirli(alan(f, ['DocumentNumber', 'Document Number']), null, yanitsiz)) {
               if (!basildi) girisBitti()
               not('form-acik')
               return f
             }
           }
-          const simdi = sayfa.url()
           if (simdi !== adres) [adres, adresZamani] = [simdi, Date.now()]
           if (!basildi && donus < DONUS_SINIRI && !yerinde(simdi, url)) {
             // Giriş sonrası ana sayfaya düşüldü. Site oturumu kurarken bizi geri atabilir; bu yüzden birkaç kez denenir.
@@ -394,9 +432,9 @@ export class FormDoldurucu {
             }
           } else if (Date.now() - basildi > 8000) {
             if (yerinde(simdi, url)) not('masraf-sayfasi')
-            for (const f of sayfa.frames()) {
-              const ekle = await metniGorunen(f, 'Talep Ekle')
-              const sekme = Date.now() - sekmeZamani > 4000 ? await metniGorunen(f, 'Masraf Talepleri') : null
+            for (const f of saglam) {
+              const ekle = await sinirli(metniGorunen(f, 'Talep Ekle'), null, yanitsiz, 5000)
+              const sekme = Date.now() - sekmeZamani > 4000 ? await sinirli(metniGorunen(f, 'Masraf Talepleri'), null, yanitsiz, 5000) : null
               // Önce sekme; sekme bir kez açıldıktan sonra Talep Ekle.
               if (sekme && !sekmeZamani) {
                 girisBitti()
@@ -435,7 +473,7 @@ export class FormDoldurucu {
     const yol = u.pathname + u.hash
     if (u.origin !== new URL(url).origin) return 'baska-site'
     if (/login|sign-?in|giris|oauth|sso|otp|verify/i.test(yol)) return 'giris-sayfasi'
-    if (/(home|dashboard|anasayfa|main|index)\/?$/i.test(yol.split('?')[0]!)) return null
+    if (anaSayfada(sayfa.url())) return null
     return sayfa.evaluate(() => {
       const a = document.activeElement
       const kod = document.querySelector('input[autocomplete=one-time-code], input[name*=otp i]')

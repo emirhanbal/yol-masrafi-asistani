@@ -34,7 +34,7 @@ Değişiklikten sonra uygulamayı yeniden başlat.
 6. Açıklama metnini ve genel toplamı üretir.
 7. Masraf sitesini açar, girişi sen yaparsın, masraf sayfasına geçer, alanları doldurur ve durur. Site bir seçimi silerse fark edip yeniden seçer; olmazsa sana söyler.
 8. Proje adını yazarken sitedeki proje listesinden en uygun seçenekleri gösterir. Liste ilk form doldurmada öğrenilir, sonrakilerde yenilenir; ayrıca giriş gerekmez.
-9. "Geçmiş taleplerim": "Masraf formunu doldur"a basılan her talep saklanır, sonuncusu sonraki ay için hazır şablon olarak gelir. Günler aynı düzene göre işaretlenir; fişler taşınmaz.
+9. "Geçmiş taleplerim": "Masraf formunu doldur"a basılan her talep saklanır, sonuncusu sonraki ay için hazır şablon olarak gelir. Günler aynı düzene göre işaretlenir; fişler taşınmaz. "Girilen bilgileri temizle" ekranı boşaltır, geçmişe dokunmaz.
 
 ## Bileşenler
 
@@ -87,7 +87,7 @@ Hesap örneği (testlerde): 4 gün × 384,40 = 1.537,60 TL yakıt; + 1.742,00 TL
 npm test
 ```
 
-79 test: hesaplama, takvim ve tatiller, yakıt tablosu, sunucu güvenliği, agent döngüsü (sahte modelle), gizli bilgi taraması ve gerçek tarayıcıyla sahte form ve arayüz. Sahte formun zor hâli gerçek sitede görülen sorunları taklit eder: girişten sonra ana sayfaya atar (bir hâlinde yalnızca kapalı menüdeki bağlantıyı kabul eder), seçili masraf tipini siler, proje listesini parça parça yükler. Form testleri yasak düğmelere hiç basılmadığını da denetler. Diğer komutlar:
+80 test: hesaplama, takvim ve tatiller, yakıt tablosu, sunucu güvenliği, agent döngüsü (sahte modelle), gizli bilgi taraması ve gerçek tarayıcıyla sahte form ve arayüz. Sahte formun zor hâli gerçek sitede görülen sorunları taklit eder: girişten sonra ana sayfaya atar (bir hâlinde yalnızca kapalı menüdeki bağlantıyı kabul eder), seçili masraf tipini siler, proje listesini parça parça yükler, ana sayfasında hiç yüklenmeyen gömülü bir video bulundurur. Form testleri yasak düğmelere hiç basılmadığını da denetler. Diğer komutlar:
 
 | Komut | İş |
 |---|---|

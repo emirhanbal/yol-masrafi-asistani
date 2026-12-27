@@ -88,6 +88,18 @@ it('proje önerisi ve geçmiş talepten şablon', async () => {
     // Fiyat değişince uyarı kalkar.
     await s.getByLabel('Yakıt fiyatı').fill('90')
     expect(await s.getByText('talebinden geldi').count()).toBe(0)
+    // Temizle her şeyi boşaltır, geçmişe dokunmaz; sayfa yenilenince de boş kalır.
+    await s.getByRole('button', { name: 'Girilen bilgileri temizle' }).click()
+    const bosMu = async () => {
+      for (const ad of ['Günlük toplam km', 'Tüketim', 'Yakıt fiyatı']) expect(await s.getByLabel(ad).inputValue()).toBe('')
+      expect(await proje.inputValue()).toBe('')
+      expect(await s.locator('.gun[aria-pressed=true]').count()).toBe(0)
+      expect(await s.locator('.gecmis li').count()).toBeGreaterThan(0)
+    }
+    await bosMu()
+    await s.reload()
+    await s.locator('.gecmis li').first().waitFor()
+    await bosMu()
     await s.getByRole('button', { name: /geçmişten sil/ }).first().click()
     await s.getByText('sonraki ay hazır gelir').waitFor()
   } finally {
