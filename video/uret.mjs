@@ -11,11 +11,12 @@ const puan = (y) => olcum?.find((o) => o.yontem === y)?.tutar.split(' ')[0]
 
 const S = [
   { tur: 'baslik', sure: 5, baslik: 'Yol Masrafı Asistanı', alt: 'Aylık yol masrafı talebi, baştan sona', yazi: 'Her ay aynı iş: günleri yaz, yakıtı hesapla, fişleri topla, formu doldur.' },
-  { ad: 'gunler', sure: 6, no: 1, baslik: 'Ofis günleri', yazi: 'Tek dokunuşla bütün çarşambalar. Hafta sonu ve resmi tatiller atlanır.' },
+  { ad: 'gunler', sure: 9, no: 1, baslik: 'Proje ve günler', yazi: 'Projeyi yazarken öneriler gelir. Tek dokunuşla bütün çarşambalar; tatiller atlanır.' },
   { ad: 'harita', sure: 7, no: 2, baslik: 'Mesafe', yazi: 'Kilometreyi yaz ya da haritadan seç. Dönüş rotası ayrıca hesaplanır.' },
   { ad: 'yakit', sure: 7, no: 3, baslik: 'Yakıt', yazi: 'O ayın günlük fiyatları gelir: en ucuz, ortalama ya da en pahalı.' },
   { ad: 'fis', sure: 11, no: 4, baslik: 'HGS ve otopark', yazi: yapayZeka ? 'Yapay zekâ tutarı okur, sen onaylarsın. Onaysız tutar toplama girmez.' : 'Fişi ekle, tutarı yaz, onayla. Onaysız tutar toplama girmez.' },
   { ad: 'form', sure: 12, no: 5, baslik: 'Form', yazi: 'Girişi sen yaparsın. Form dolar ve durur; Ekle düğmesine yalnızca sen basarsın.' },
+  { ad: 'gecmis', sure: 7, no: 6, baslik: 'Sonraki ay', yazi: 'Son talebin şablon olur: proje, km ve günler hazır gelir, sen yalnızca kontrol edersin.' },
   ...(puan('agent')
     ? [{ tur: 'olcum', sure: 6, yazi: `Uydurma belgelerde kuruşu kuruşuna doğru tutar: tek istekle ${puan('tek')}, agent ile ${puan('agent')}.` }]
     : []),

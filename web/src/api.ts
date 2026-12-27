@@ -1,11 +1,12 @@
 import type { Okuma } from '../../server/agent.ts'
-import type { Hafiza, Iz, Nokta } from '../../server/depo.ts'
+import type { Hafiza, Iz, Nokta, ProjeListesi } from '../../server/depo.ts'
 import type { FormDurumu } from '../../server/form.ts'
 import type { Rota } from '../../server/harita.ts'
 import type { YakitOzeti } from '../../server/yakit.ts'
 import type { KalemTuru, MasrafGirdisi } from '../../shared/masraf.ts'
+import type { GecmisTalep } from '../../shared/sablon.ts'
 
-export type { FormDurumu, Hafiza, Iz, Nokta, Okuma, Rota, YakitOzeti }
+export type { FormDurumu, Hafiza, Iz, Nokta, Okuma, ProjeListesi, Rota, YakitOzeti }
 
 async function iste<T>(yol: string, secenek?: RequestInit): Promise<T> {
   let y: Response
@@ -25,6 +26,10 @@ export const api = {
   durum: () => iste<{ okumaVar: boolean; formUrlVar: boolean; model: string }>('/durum'),
   hafiza: () => iste<Hafiza>('/hafiza'),
   hafizaYaz: (d: Partial<Hafiza>) => gonder<Hafiza>('/hafiza', d, 'PUT'),
+  projeler: () => iste<ProjeListesi>('/projeler'),
+  gecmis: () => iste<GecmisTalep[]>('/gecmis'),
+  gecmisEkle: (g: MasrafGirdisi) => gonder<GecmisTalep[]>('/gecmis', g),
+  gecmisSil: (id: string) => iste<GecmisTalep[]>(`/gecmis/${id}`, { method: 'DELETE' }),
   izler: () => iste<Iz[]>('/izler'),
   ilceler: (il: string) => iste<{ id: string; ad: string }[]>(`/ilceler?il=${il}`),
   yakit: (p: { yil: number; ay: number; il: string; ilce: string; yakit: string }) =>
@@ -39,6 +44,7 @@ export const api = {
   gorselSil: (id: string) => iste(`/gorsel/${id}`, { method: 'DELETE' }),
   oku: (p: { gorselId: string; tur: KalemTuru; yil: number; ay: number; gunler: string[] }) => gonder<Okuma>('/oku', p),
   formBaslat: (girdi: MasrafGirdisi, gorselId: string | null, hedef: 'gercek' | 'sahte') => gonder<FormDurumu>('/form/baslat', { girdi, gorselId, hedef }),
+  formProjeler: () => gonder<FormDurumu>('/form/projeler', {}),
   formDurum: () => iste<FormDurumu>('/form/durum'),
   formProje: (secim: string | null) => gonder<FormDurumu>('/form/proje', { secim }),
   formKapat: () => gonder<FormDurumu>('/form/kapat', {}),

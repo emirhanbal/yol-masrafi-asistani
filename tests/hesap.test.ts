@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formVerisi, hesapla, projeleriAyir, veIleBirlestir, type MasrafGirdisi } from '../shared/masraf.ts'
+import { oner } from '../shared/metin.ts'
+import { sablonGunleri, sonrakiAy } from '../shared/sablon.ts'
 import { gunlukYakitKurus, kurusOku, kurusYaz } from '../shared/para.ts'
 import { bugun, haftaGunu, isGunu, tumGunler } from '../shared/takvim.ts'
 
@@ -66,6 +68,33 @@ describe('projeler', () => {
     expect(projeleriAyir('A, B ve C')).toEqual(['A', 'B', 'C'])
     expect(projeleriAyir('Vega')).toEqual(['Vega'])
     expect(veIleBirlestir(['A', 'B', 'C'])).toBe('A, B ve C')
+  })
+  it('adında "ve" ya da virgül geçen bilinen proje bölünmez', () => {
+    const bilinen = ['Köprü ve Yol', 'Köprü', 'Liman, 2. Etap']
+    expect(projeleriAyir('köprü ve yol ve Vega', bilinen)).toEqual(['Köprü ve Yol', 'Vega'])
+    expect(projeleriAyir('Liman, 2. Etap', bilinen)).toEqual(['Liman, 2. Etap'])
+  })
+  it('öneriler: en uygun önce, aksan ve yazım hatası tolere edilir', () => {
+    const l = ['Kuzey Depo', 'Eski Köprü', 'Köprü Bakım', 'Işıklı Vadi', 'Mavi Vadi']
+    expect(oner('', l)).toEqual(l)
+    expect(oner('kopru', l)).toEqual(['Köprü Bakım', 'Eski Köprü'])
+    expect(oner('ISIK', l)).toEqual(['Işıklı Vadi'])
+    expect(oner('vadi mavi', l)[0]).toBe('Mavi Vadi')
+    expect(oner('kuzay', l)).toEqual(['Kuzey Depo'])
+    expect(oner('zzz', l)).toEqual([])
+  })
+})
+
+describe('şablon', () => {
+  it('sonraki aya geçer, gelecek aya geçmez', () => {
+    expect(sonrakiAy(2026, 8, '2026-10-02')).toEqual({ yil: 2026, ay: 9 })
+    expect(sonrakiAy(2026, 12, '2027-01-05')).toEqual({ yil: 2027, ay: 1 })
+    expect(sonrakiAy(2026, 12, '2026-12-27')).toEqual({ yil: 2026, ay: 12 })
+  })
+  it('günler geçen ayın düzenini izler, tatili atlar', () => {
+    const agustos = { yil: 2026, ay: 8, gunler: ['2026-08-05', '2026-08-12', '2026-08-26', '2026-08-13'] }
+    expect(sablonGunleri(agustos, 2026, 9)).toEqual(['2026-09-02', '2026-09-09', '2026-09-16', '2026-09-23', '2026-09-30'])
+    expect(sablonGunleri({ yil: 2026, ay: 9, gunler: tumGunler(2026, 9, 3) }, 2026, 10)).not.toContain('2026-10-29')
   })
 })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error tip tanımı olmayan betik
-import { envDegerleri, tara } from '../scripts/gizli-tara.mjs'
+import { envDegerleri, projeAdlari, tara } from '../scripts/gizli-tara.mjs'
 
 // Örnekler parçalı yazılır ki tarayıcı bu dosyayı gizli bilgi sanmasın.
 const google = 'AIz' + 'aSy' + 'x'.repeat(33)
@@ -15,6 +15,11 @@ describe('gizli bilgi taraması', () => {
     expect(d).toEqual(['https://masraf.ornek.test/giris', 'masraf.ornek.test', 'Gizli Proje'])
     expect(tara('README.md', 'adres MASRAF.ornek.test', d)).toHaveLength(1)
     expect(tara('README.md', 'gizli proje', d)).toHaveLength(1)
+  })
+  it('yerelde saklanan proje adlarını yakalar, kısa adları atlar', () => {
+    const d = projeAdlari('{"projeler":["Uydurma Tünel","Yol"]}', '', 'bozuk')
+    expect(d).toEqual(['Uydurma Tünel'])
+    expect(tara('README.md', 'uydurma tünel', d)).toHaveLength(1)
   })
   it('kişisel dosyaları ve izinsiz görselleri durdurur', () => {
     for (const y of ['.env', '.env.local', 'data/hafiza.json', 'fis.jpg', 'PROJE-TR.pdf']) expect(tara(y, '')).not.toEqual([])

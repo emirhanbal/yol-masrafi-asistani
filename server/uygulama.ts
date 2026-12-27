@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { formVerisi, hesapla } from '../shared/masraf.ts'
 import { belgeOku, type ModelCagrisi } from './agent.ts'
 import { ayar, GORSELLER, KOK } from './ayar.ts'
-import { hafizaGuncelle, hafizaOku, izleriOku } from './depo.ts'
+import { gecmiseEkle, gecmisOku, gecmistenSil, hafizaGuncelle, hafizaOku, izleriOku, projeListesiOku, projeListesiYaz } from './depo.ts'
 import { FormDoldurucu } from './form.ts'
 import { adresAra, rotaHesapla } from './harita.ts'
 import { ilceler, yakitFiyatlari } from './yakit.ts'
@@ -46,7 +46,8 @@ function eskiGorselleriSil() {
 export function uygulamaKur(secenek: { cagri?: ModelCagrisi; gorunmezForm?: boolean } = {}) {
   eskiGorselleriSil()
   const app = express()
-  const form = new FormDoldurucu()
+  // Sahte formdaki örnek projeler gerçek listeye karışmaz.
+  const form = new FormDoldurucu((l, sahte) => { if (!sahte) projeListesiYaz(l) })
   app.disable('x-powered-by')
 
   // Yalnızca bu bilgisayardaki uygulama konuşabilsin (DNS rebinding ve başka sitelerden istek engeli).
@@ -66,6 +67,10 @@ export function uygulamaKur(secenek: { cagri?: ModelCagrisi; gorunmezForm?: bool
   })
   app.get('/api/hafiza', (_q, s) => void s.json(hafizaOku()))
   app.put('/api/hafiza', (q, s) => void s.json(hafizaGuncelle(q.body)))
+  app.get('/api/projeler', (_q, s) => void s.json(projeListesiOku()))
+  app.get('/api/gecmis', (_q, s) => void s.json(gecmisOku()))
+  app.post('/api/gecmis', (q, s) => void s.json(gecmiseEkle(Girdi.parse(q.body))))
+  app.delete('/api/gecmis/:id', (q, s) => void s.json(gecmistenSil(q.params.id)))
   app.get('/api/izler', (_q, s) => void s.json(izleriOku()))
 
   app.get('/api/ilceler', async (q, s) => {
@@ -120,7 +125,16 @@ export function uygulamaKur(secenek: { cagri?: ModelCagrisi; gorunmezForm?: bool
       gorselYolu: p.gorselId ? gorselYolu(p.gorselId) : null,
       sahte: p.hedef === 'sahte',
       gorunmez: !!secenek.gorunmezForm,
-    })
+    }).then((d) => {
+      if (p.hedef === 'gercek' && d.asama === 'bitti') gecmiseEkle(p.girdi)
+    }).catch((h: Error) => console.error('Geçmişe yazılamadı:', h.message))
+    s.json(form.durum)
+  })
+  // Formu doldurmaz; yalnızca proje listesini okuyup tarayıcıyı kapatır.
+  app.post('/api/form/projeler', (_q, s) => {
+    if (form.mesgul) throw new Error('Form zaten dolduruluyor')
+    if (!ayar.formUrl) throw new Error('.env dosyasında FORM_URL tanımlı değil')
+    void form.baslat({ url: ayar.formUrl, veri: null, gorselYolu: null, sahte: false, gorunmez: !!secenek.gorunmezForm })
     s.json(form.durum)
   })
   app.get('/api/form/durum', (_q, s) => void s.json(form.durum))

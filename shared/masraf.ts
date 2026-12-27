@@ -42,9 +42,17 @@ export type FormVerisi = {
 /** ["A","B","C"] -> "A, B ve C" */
 export const veIleBirlestir = (l: string[]) => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} ve ${l.at(-1)}`)
 
-/** "A, B ve C" ya da "A ve B" -> ayrı projeler */
-export const projeleriAyir = (metin: string) =>
-  metin.split(/\s*[,;\n]\s*|\s+ve\s+/i).map((p) => p.trim()).filter(Boolean)
+/** "A, B ve C" ya da "A ve B" -> ayrı projeler. Adında virgül ya da "ve" geçen bilinen projeler bölünmez. */
+export function projeleriAyir(metin: string, bilinen: string[] = []): string[] {
+  const korunan: string[] = []
+  let m = metin
+  for (const b of bilinen.filter((x) => /[,;]|\sve\s/i.test(x)).sort((x, y) => y.length - x.length)) {
+    const i = m.toLocaleLowerCase('tr').indexOf(b.toLocaleLowerCase('tr'))
+    if (i < 0) continue
+    m = `${m.slice(0, i)}{{${korunan.push(b) - 1}}}${m.slice(i + b.length)}`
+  }
+  return m.split(/\s*[,;\n]\s*|\s+ve\s+/i).map((p) => p.replace(/\{\{(\d+)\}\}/g, (_, n) => korunan[Number(n)]!).trim()).filter(Boolean)
+}
 
 const sayiYaz = (s: string) => s.trim().replace('.', ',')
 

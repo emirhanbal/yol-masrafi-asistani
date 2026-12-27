@@ -1,12 +1,13 @@
 // Playwright form doldurucu. Görünür tarayıcı açar, girişi kullanıcı yapar, alanları doldurur ve DURUR.
 // Ekle / Kaydet / Onay düğmelerine basmaz, şifre alanının değerini okumaz.
 import { chromium, type Browser, type ElementHandle, type Frame, type Page } from 'playwright'
+import { sade } from '../shared/metin.ts'
 import { kurusOku, kurusYaz } from '../shared/para.ts'
 import { trTarih } from '../shared/takvim.ts'
 import type { FormVerisi } from '../shared/masraf.ts'
 import { izYaz } from './depo.ts'
 
-export type AlanSonucu = { alan: string; durum: 'dolduruldu' | 'bos' | 'bulunamadi'; deger?: string; not?: string }
+export type AlanSonucu = { alan: string; durum: 'dolduruldu' | 'bos' | 'bulunamadi'; deger?: string; not?: string; yapi?: string }
 export type FormDurumu = {
   asama: 'bos' | 'aciliyor' | 'giris-bekliyor' | 'ilerliyor' | 'proje-sor' | 'bitti' | 'hata'
   mesaj: string
@@ -15,15 +16,16 @@ export type FormDurumu = {
   sahte: boolean
   sureMs: number
 }
-export type FormGirdisi = { url: string; veri: FormVerisi; gorselYolu: string | null; sahte: boolean; gorunmez?: boolean }
+/** veri null ise form doldurulmaz, yalnızca proje listesi okunur. */
+export type FormGirdisi = { url: string; veri: FormVerisi | null; gorselYolu: string | null; sahte: boolean; gorunmez?: boolean }
 
-export const sade = (s: string) =>
-  s.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i').replace(/[*:]/g, '').replace(/\s+/g, ' ').trim()
+/** Baştaki "+" ya da simge yazısı ("add") atılmış düğme adı. Simge yalnızca "Talep Ekle"nin önündeyse atılır. */
+const dugmeAdi = (metin: string) => sade(metin).replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(add\w*|plus)\s*(?=talep ekle$)/, '')
 
 /** Tek güvenlik kapısı: bütün tıklamalar buradan geçer. */
-const YASAK = /(^|\s)(ekle|kaydet|onay|onayla|onaya|gonder|submit|save|approve|add|tamamla|sil|delete)(\s|$)/
+const YASAK = /(^|\s)(ekle|kaydet|onay|onayla|onaya|gonder|submit|save|approve|add|tamamla|sil|delete)(\s|$)|(ekle|kaydet|onayla|gonder|tamamla)$/
 export function tiklanabilir(metin: string): boolean {
-  const m = sade(metin).replace(/^\+\s*/, '')
+  const m = dugmeAdi(metin)
   return m === 'talep ekle' || !YASAK.test(m)
 }
 
@@ -103,8 +105,78 @@ const eslesir = (metin: string, istenen: string[]) => {
   return { tam: i.includes(m), kismi: i.some((x) => x.length > 2 && m.includes(x)) }
 }
 
+const gercekSecenek = (m: string) => !!m && !/^(-+|seciniz.*|sec|yukleniyor.*|loading.*|sonuc yok.*|no (data|results).*)$/.test(sade(m))
+
+/** Açık listenin bütün seçenekleri; kaydırdıkça yüklenen listelerde sona kadar iner, sonra başa döner. */
+const acikListeyiOku = async (kare: Frame): Promise<string[]> =>
+  (await kare.evaluate(async (SECENEK) => {
+    const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    const gorulen = new Set<string>()
+    const topla = () => document.querySelectorAll(SECENEK).forEach((e) => e.getClientRects().length && gorulen.add((e.textContent ?? '').replace(/\s+/g, ' ').trim()))
+    topla()
+    let k = [...document.querySelectorAll(SECENEK)].find((e) => e.getClientRects().length)?.parentElement ?? null
+    while (k && k !== document.body && !(k.scrollHeight > k.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(k).overflowY))) k = k.parentElement
+    if (k && k !== document.body) {
+      const son = Date.now() + 15_000
+      for (let ayni = 0; ayni < 4 && Date.now() < son; ) {
+        const [n, y] = [gorulen.size, k.scrollTop]
+        k.scrollTop += Math.max(40, k.clientHeight * 0.8)
+        await bekle(110)
+        topla()
+        ayni = gorulen.size === n && k.scrollTop === y ? ayni + 1 : 0
+      }
+      k.scrollTop = 0
+      await bekle(150)
+    }
+    return [...gorulen]
+  }, SECENEK)).filter(gercekSecenek)
+
+const acikSecenekVar = (kare: Frame) => kare.evaluate((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length), SECENEK)
+
+/** Seçim yapmadan listenin tamamını okur. */
+async function secenekleriOku(kare: Frame, el: ElementHandle<Element>): Promise<string[]> {
+  const yerel = await el.evaluate((e) => e.tagName === 'SELECT')
+  if (!yerel) await guvenliTikla(el, true)
+  for (let i = 0; i < 40; i++) {
+    const l = yerel
+      ? (await el.evaluate((e) => [...(e as HTMLSelectElement).options].filter((o) => !o.disabled && o.value).map((o) => o.text.trim()))).filter(gercekSecenek)
+      : (await acikSecenekVar(kare)) ? await acikListeyiOku(kare) : []
+    if (l.length) return l
+    await kare.waitForTimeout(250)
+  }
+  return []
+}
+
+/** Alanda şu an görünen değer. Liste açıkken okunmaz; açık listedeki seçenek seçilmiş sanılmasın. */
+async function secimDuruyor(kare: Frame, etiketler: string[], secilen: string, beklemeMs = 2000): Promise<boolean> {
+  const son = Date.now() + beklemeMs
+  do {
+    // Site alanı yeniden çizmiş olabilir: her seferinde baştan bulunur.
+    const el = await alan(kare, etiketler)
+    const metinler = el
+      ? await el.evaluate((e, SECENEK) => {
+          if (e instanceof HTMLSelectElement) return [e.selectedOptions[0]?.text ?? '']
+          if ([...document.querySelectorAll(SECENEK)].some((s) => s.getClientRects().length)) return []
+          const l: string[] = []
+          let k: Element | null = e
+          for (let i = 0; i < 4 && k; i++, k = k.parentElement) {
+            if (i && k.querySelectorAll('label').length > 1) break
+            const y = document.createTreeWalker(k, NodeFilter.SHOW_TEXT)
+            let m = ''
+            while (y.nextNode()) if (!y.currentNode.parentElement?.closest(`${SECENEK}, option, script, style`)) m += ` ${y.currentNode.nodeValue}`
+            l.push(m, ...[k, ...k.querySelectorAll('input')].map((x) => (x instanceof HTMLInputElement && x.type !== 'password' ? x.value : '')))
+          }
+          return l
+        }, SECENEK)
+      : []
+    if (metinler.some((m) => sade(m).includes(sade(secilen)))) return true
+    await kare.waitForTimeout(200)
+  } while (Date.now() < son)
+  return false
+}
+
 /** Açılır listeden seçer; bulamazsa görünen seçenekleri döner. */
-async function listedenSec(kare: Frame, el: ElementHandle<Element>, istenen: string[], beklemeMs = 6000): Promise<{ secildi: string } | { secenekler: string[] }> {
+async function listedenSec(kare: Frame, el: ElementHandle<Element>, istenen: string[], hepsi?: (l: string[]) => void, beklemeMs = 6000): Promise<{ secildi: string } | { secenekler: string[] }> {
   const son = Date.now() + beklemeMs
   if (await el.evaluate((e) => e.tagName === 'SELECT')) {
     let metinler: string[] = []
@@ -112,6 +184,7 @@ async function listedenSec(kare: Frame, el: ElementHandle<Element>, istenen: str
       const ham = await el.evaluate((e) => [...(e as HTMLSelectElement).options].map((o) => ({ v: o.index, m: o.text.trim(), bos: o.disabled || !o.value })))
       metinler = ham.filter((o) => !o.bos).map((o) => o.m)
       const s = ham.find((o) => eslesir(o.m, istenen).tam) ?? tekKismi(ham, (o) => o.m, istenen)
+      if (hepsi && metinler.length) hepsi(metinler.filter(gercekSecenek))
       if (s) {
         await el.selectOption({ index: s.v })
         return { secildi: s.m }
@@ -124,13 +197,19 @@ async function listedenSec(kare: Frame, el: ElementHandle<Element>, istenen: str
   await guvenliTikla(el, true)
   let metinler: string[] = []
   let arandi = false
+  let okundu = false
   do {
     await kare.waitForTimeout(250)
     const adaylar: { h: ElementHandle<Element>; m: string }[] = []
+    if (hepsi && !okundu && (await acikSecenekVar(kare))) {
+      okundu = true
+      metinler = await acikListeyiOku(kare)
+      if (metinler.length) hepsi(metinler)
+    }
     for (const h of await kare.$$(SECENEK)) {
       if (await h.isVisible()) adaylar.push({ h: h as ElementHandle<Element>, m: ((await h.textContent()) ?? '').trim() })
     }
-    if (adaylar.length && !arandi) metinler = adaylar.map((a) => a.m)
+    if (adaylar.length && !arandi && !okundu) metinler = adaylar.map((a) => a.m)
     const s = adaylar.find((a) => eslesir(a.m, istenen).tam) ?? tekKismi(adaylar, (a) => a.m, istenen)
     if (s) {
       await guvenliTikla(s.h, true)
@@ -146,8 +225,19 @@ async function listedenSec(kare: Frame, el: ElementHandle<Element>, istenen: str
       if (yazilabilir) await kare.page().keyboard.type(istenen[0]!, { delay: 25 })
     }
   } while (Date.now() < son)
-  await kare.page().keyboard.press('Escape')
-  return { secenekler: [...new Set(metinler)].filter(Boolean) }
+  // Önce arama temizlenir ve liste başka alana geçilerek kapatılır; Escape bütün talep penceresini kapatabilir.
+  if (arandi) {
+    await kare.evaluate(() => {
+      const a = document.activeElement
+      if (a instanceof HTMLInputElement && a.type !== 'password') a.select()
+    })
+    await kare.page().keyboard.press('Delete')
+  }
+  const baska = await alan(kare, ['Başlık'])
+  if (baska) await guvenliTikla(baska, true).catch(() => {})
+  await kare.waitForTimeout(200)
+  if (await acikSecenekVar(kare)) await kare.page().keyboard.press('Escape')
+  return { secenekler: [...new Set(metinler)].filter(gercekSecenek) }
 }
 
 /** Kısmi eşleşme yalnızca tek adaysa kabul edilir; belirsizse kullanıcıya sorulur. */
@@ -177,15 +267,27 @@ async function metinYaz(el: ElementHandle<Element>, adaylar: string[], dogru: (o
 }
 
 const metniGorunen = async (kare: Frame, metin: string) => {
-  const hepsi = await kare.$$('a, button, [role=tab], [role=button], [role=menuitem], li, span, input[type=button]')
+  // Menüde aynı adlı bağlantı olabilir: sekme önce gelir.
+  const hepsi = [...(await kare.$$('[role=tab], .nav-tabs a, .tabs a')), ...(await kare.$$('a, button, [role=tab], [role=button], [role=menuitem], li, span, input[type=button]'))]
   for (const h of hepsi) {
     const m = await h.evaluate((e) => (e.tagName === 'INPUT' ? (e as HTMLInputElement).value : (e.textContent ?? ''))).catch(() => '')
-    if (sade(m).replace(/^\+\s*/, '') === sade(metin) && (await h.isVisible().catch(() => false))) return h as ElementHandle<Element>
+    if (dugmeAdi(m) === sade(metin) && (await h.isVisible().catch(() => false))) return h as ElementHandle<Element>
   }
   return null
 }
 
+/** Adres masraf sayfasını mı gösteriyor? "#/yol" biçimindeki adresleri de karşılaştırır. */
+export function yerinde(simdi: string, hedef: string): boolean {
+  const yol = (u: URL) => (u.pathname + u.hash.split('?')[0]).replace(/\/+$/, '')
+  const [a, b] = [new URL(simdi), new URL(hedef)]
+  return a.origin === b.origin && yol(a).startsWith(yol(b))
+}
+
 export class FormDoldurucu {
+  #projelerGeldi: (l: string[], sahte: boolean) => void
+  constructor(projelerGeldi: (l: string[], sahte: boolean) => void = () => {}) {
+    this.#projelerGeldi = projelerGeldi
+  }
   durum: FormDurumu = { asama: 'bos', mesaj: '', alanlar: [], projeSecenekleri: [], sahte: false, sureMs: 0 }
   sayfa: Page | null = null
   #tarayici: Browser | null = null
@@ -234,8 +336,18 @@ export class FormDoldurucu {
       await this.sayfa.goto(g.url, { waitUntil: 'domcontentloaded', timeout: 45_000 })
       this.#ilerle('giris-bekliyor', 'Açılan tarayıcıda giriş yap. Gerisini ben sürdüreceğim.')
       const kare = await this.#formaGit(g.url, () => (dolumBas = performance.now()))
+      if (!g.veri) {
+        this.#ilerle('ilerliyor', 'Proje listesi okunuyor')
+        const el = await alan(kare, PROJE)
+        const l = el ? await secenekleriOku(kare, el) : []
+        if (!l.length) throw new Error('Proje listesi okunamadı')
+        this.#projelerGeldi(l, g.sahte)
+        await this.#tarayiciyiKapat()
+        this.#ilerle('bitti', `${l.length} proje alındı`)
+        return this.durum
+      }
       this.#ilerle('ilerliyor', 'Alanlar dolduruluyor')
-      await this.#doldur(kare, g)
+      await this.#doldur(kare, g, g.veri)
       const eksik = this.durum.alanlar.filter((a) => a.durum === 'bulunamadi').length
       this.#ilerle('bitti', eksik ? `${eksik} alanı dolduramadım; tarayıcıda elle tamamla. Kontrol edip "Ekle"ye sen bas.` : 'Form dolu. Kontrol et ve "Ekle"ye sen bas.')
     } catch (h) {
@@ -250,7 +362,8 @@ export class FormDoldurucu {
         sureMs: this.durum.sureMs,
         basarili: this.durum.asama === 'bitti',
         sahte: g.sahte,
-        adimlar: this.durum.alanlar.map(({ alan, durum }) => ({ alan, durum })),
+        islem: g.veri ? 'doldur' : 'proje-listesi',
+        adimlar: this.durum.alanlar.map(({ alan, durum, not, yapi }) => ({ alan, durum, not, yapi })),
       })
     }
     return this.durum
@@ -261,7 +374,10 @@ export class FormDoldurucu {
     const son = Date.now() + 10 * 60_000
     let sekmeZamani = 0
     let girisGoruldu = false
-    let geriDonuldu = false
+    let donus = 0
+    let sonDonus = 0
+    let adres = ''
+    let adresZamani = 0
     let basildi = 0
     while (Date.now() < son) {
       const sayfa = this.sayfa
@@ -278,7 +394,20 @@ export class FormDoldurucu {
               return f
             }
           }
-          if (Date.now() - basildi > 8000) {
+          const simdi = sayfa.url()
+          if (simdi !== adres) [adres, adresZamani] = [simdi, Date.now()]
+          if (!basildi && donus < DONUS_SINIRI && !yerinde(simdi, url)) {
+            // Giriş sonrası ana sayfaya düşüldü. Site oturumu kurarken bizi geri atabilir; bu yüzden birkaç kez denenir.
+            if (Date.now() - adresZamani > 1500 && Date.now() - sonDonus > 4000 && (await this.#gecilebilir(sayfa, url))) {
+              donus++
+              if (girisGoruldu) girisBitti()
+              this.#ilerle('ilerliyor', 'Masraf sayfasına geçiliyor')
+              await sayfa.goto(url, { waitUntil: 'domcontentloaded' })
+              if (donus > 3) await sayfa.reload({ waitUntil: 'domcontentloaded' })
+              sonDonus = Date.now()
+              if (donus === DONUS_SINIRI) this.#ilerle('ilerliyor', 'Masraf sayfasını açamadım. Sen aç, gerisini sürdüreceğim.')
+            }
+          } else if (Date.now() - basildi > 8000) {
             for (const f of sayfa.frames()) {
               const ekle = await metniGorunen(f, 'Talep Ekle')
               const sekme = Date.now() - sekmeZamani > 4000 ? await metniGorunen(f, 'Masraf Talepleri') : null
@@ -303,14 +432,6 @@ export class FormDoldurucu {
                 break
               }
             }
-            // Giriş sonrası ana sayfaya düşüldüyse masraf adresine bir kez dön.
-            const ayniSite = new URL(sayfa.url()).origin === new URL(url).origin
-            const kodIstiyor = await sayfa.locator('input[autocomplete=one-time-code], input[name*=otp i], input[name*=code i]').first().isVisible().catch(() => false)
-            if (girisGoruldu && !geriDonuldu && !sekmeZamani && !basildi && ayniSite && !kodIstiyor) {
-              geriDonuldu = true
-              await sayfa.waitForTimeout(3000)
-              if (!(await metniGorunen(sayfa.mainFrame(), 'Masraf Talepleri'))) await sayfa.goto(url, { waitUntil: 'domcontentloaded' })
-            }
           }
         }
       } catch (h) {
@@ -322,27 +443,52 @@ export class FormDoldurucu {
     throw new Error('Form 10 dakika içinde açılmadı')
   }
 
-  async #doldur(kare: Frame, g: FormGirdisi) {
-    const v = g.veri
-    const ekle = (a: AlanSonucu) => (this.durum = { ...this.durum, alanlar: [...this.durum.alanlar, a] })
+  /** Kullanıcı giriş yaparken ya da kod yazarken sayfa değiştirilmez. */
+  async #gecilebilir(sayfa: Page, url: string): Promise<boolean> {
+    const u = new URL(sayfa.url())
+    if (u.origin !== new URL(url).origin || /login|sign-?in|giris|oauth|sso|otp|verify/i.test(u.pathname + u.hash)) return false
+    return sayfa.evaluate(() => {
+      const a = document.activeElement
+      const kod = document.querySelector('input[autocomplete=one-time-code], input[name*=otp i], input[name*=code i]')
+      return !(a instanceof HTMLInputElement && a.value) && !kod?.getClientRects().length
+    })
+  }
+
+  async #doldur(kare: Frame, g: FormGirdisi, v: FormVerisi) {
+    // Aynı alan yeniden yazılırsa eski sonucun yerine geçer.
+    const ekle = (a: AlanSonucu) => {
+      const l = this.durum.alanlar
+      this.durum = { ...this.durum, alanlar: l.some((x) => x.alan === a.alan) ? l.map((x) => (x.alan === a.alan ? a : x)) : [...l, a] }
+    }
+    // Site, bir alan değişince başka alanı sıfırlayabilir: en sonda hepsi yeniden denetlenir.
+    const denetle: { ad: string; duruyor: () => Promise<boolean>; yeniden: () => Promise<unknown> }[] = []
 
     const yaz = async (ad: string, etiketler: string[], adaylar: string[], dogru: (s: string) => boolean, gosterim = adaylar[0]!) => {
       const el = await alan(kare, etiketler)
       if (!el) return ekle({ alan: ad, durum: 'bulunamadi', not: 'Alan sayfada bulunamadı' })
       const y = await metinYaz(el, adaylar, dogru)
+      if (y !== null && !denetle.some((x) => x.ad === ad)) {
+        denetle.push({
+          ad,
+          duruyor: async () => { const e = await alan(kare, etiketler); return !!e && dogru(await degerOku(e)) },
+          yeniden: () => yaz(ad, etiketler, adaylar, dogru, gosterim),
+        })
+      }
       ekle(y === null ? { alan: ad, durum: 'bulunamadi', deger: gosterim, not: 'Değer yazılamadı' } : { alan: ad, durum: 'dolduruldu', deger: gosterim })
     }
     const sec = async (ad: string, etiketler: string[], istenen: string[]) => {
-      const el = await alan(kare, etiketler)
-      if (!el) return ekle({ alan: ad, durum: 'bulunamadi', not: 'Alan sayfada bulunamadı' })
-      const r = await listedenSec(kare, el, istenen)
-      ekle('secildi' in r ? { alan: ad, durum: 'dolduruldu', deger: r.secildi } : { alan: ad, durum: 'bulunamadi', deger: istenen[0]!, not: 'Listede yok' })
+      const r = await this.#secVeDogrula(kare, etiketler, istenen)
+      ekle({ alan: ad, ...r.sonuc })
+      if (r.secildi && !denetle.some((x) => x.ad === ad)) {
+        denetle.push({ ad, duruyor: () => secimDuruyor(kare, etiketler, r.secildi!, 600), yeniden: () => sec(ad, etiketler, [r.secildi!]) })
+      }
     }
 
     await yaz('Başlık', ['Başlık'], [v.baslik], (s) => s === v.baslik)
     await sec('Masraf Grubu', ['Masraf Grubu'], [v.masrafGrubu])
-    await sec('Masraf Tipi', ['Masraf Tipi'], [v.masrafTipi])
-    await this.#projeAlani(kare, v.proje, ekle)
+    await sec('Masraf Tipi', ['Masraf Tipi', 'Masraf Türü'], [v.masrafTipi])
+    const proje = await this.#projeAlani(kare, v.proje, ekle, (l) => this.#projelerGeldi(l, g.sahte))
+    if (proje) denetle.push({ ad: 'Proje', duruyor: () => secimDuruyor(kare, PROJE, proje, 600), yeniden: () => sec('Proje', PROJE, [proje]) })
     // Boş kalması istenen alanlara dokunulmaz.
     ekle({ alan: 'DocumentNumber', durum: 'bos' })
     ekle({ alan: 'Firma Adı', durum: 'bos' })
@@ -364,22 +510,56 @@ export class FormDoldurucu {
     }
     const duz = (s: string) => s.replace(/\s+/g, ' ').trim()
     await yaz('Açıklama', ['Açıklama'], [v.aciklama], (s) => duz(s) === duz(v.aciklama), v.aciklama)
+
+    this.#ilerle('ilerliyor', 'Alanlar son kez denetleniyor')
+    for (let tur = 0; tur < 3; tur++) {
+      await kare.waitForTimeout(700)
+      let bozuk = 0
+      for (const a of denetle) {
+        if (await a.duruyor()) continue
+        bozuk++
+        await a.yeniden()
+      }
+      if (!bozuk) return
+    }
+    for (const a of denetle) {
+      if (!(await a.duruyor())) ekle({ alan: a.ad, durum: 'bulunamadi', not: 'Site değeri sildi; elle gir' })
+    }
   }
 
-  async #projeAlani(kare: Frame, proje: string, ekle: (a: AlanSonucu) => void) {
-    const el = await alan(kare, ['Proje', 'Proje Adı'])
-    if (!el) return ekle({ alan: 'Proje', durum: 'bulunamadi', not: 'Alan sayfada bulunamadı' })
-    let r = await listedenSec(kare, el, [proje])
-    if (!('secildi' in r)) {
-      const secenekler = r.secenekler
-      this.durum = { ...this.durum, asama: 'proje-sor', mesaj: `"${proje}" listede yok. Hangisini seçeyim?`, projeSecenekleri: secenekler }
+  /** Seçer, sonra alanda gerçekten göründüğünü denetler; görünmüyorsa yeniden dener. */
+  async #secVeDogrula(kare: Frame, etiketler: string[], istenen: string[], hepsi?: (l: string[]) => void): Promise<{ sonuc: Omit<AlanSonucu, 'alan'>; secildi?: string; secenekler?: string[] }> {
+    let yapi = ''
+    let deger = istenen[0]!
+    for (let deneme = 0; deneme < 3; deneme++) {
+      const el = await alan(kare, etiketler)
+      if (!el) return { sonuc: { durum: 'bulunamadi', not: 'Alan sayfada bulunamadı' } }
+      // Yalnızca HTML yapısı (etiket, sınıf, rol); sorun olursa yerel ize yazılır.
+      yapi = await el.evaluate((e) => [e.tagName, e.className, e.getAttribute('role')].map(String).join(' | ').slice(0, 160))
+      const r = await listedenSec(kare, el, istenen, deneme ? undefined : hepsi)
+      if (!('secildi' in r)) return { sonuc: { durum: 'bulunamadi', deger, not: 'Listede yok', yapi }, secenekler: r.secenekler }
+      deger = r.secildi
+      if (await secimDuruyor(kare, etiketler, r.secildi)) return { sonuc: { durum: 'dolduruldu', deger }, secildi: r.secildi }
+    }
+    return { sonuc: { durum: 'bulunamadi', deger, not: 'Seçim sitede görünmüyor; kontrol et', yapi } }
+  }
+
+  async #projeAlani(kare: Frame, proje: string, ekle: (a: AlanSonucu) => void, hepsi: (l: string[]) => void): Promise<string | undefined> {
+    let r = await this.#secVeDogrula(kare, PROJE, [proje], hepsi)
+    if (r.secenekler) {
+      this.durum = { ...this.durum, asama: 'proje-sor', mesaj: `"${proje}" listede yok. Hangisini seçeyim?`, projeSecenekleri: r.secenekler }
       const secim = await new Promise<string | null>((c) => (this.#projeSecildi = c))
       this.durum = { ...this.durum, asama: 'ilerliyor', mesaj: 'Alanlar dolduruluyor', projeSecenekleri: [] }
-      if (secim) r = await listedenSec(kare, (await alan(kare, ['Proje', 'Proje Adı'])) ?? el, [secim])
+      r = secim ? await this.#secVeDogrula(kare, PROJE, [secim]) : { sonuc: { durum: 'bulunamadi', deger: proje, not: 'Tarayıcıda elle seç' } }
     }
-    ekle('secildi' in r ? { alan: 'Proje', durum: 'dolduruldu', deger: r.secildi } : { alan: 'Proje', durum: 'bulunamadi', deger: proje, not: 'Tarayıcıda elle seç' })
+    ekle({ alan: 'Proje', ...r.sonuc })
+    return r.secildi
   }
 }
+
+const PROJE = ['Proje', 'Proje Adı']
+const DONUS_SINIRI = 6
+
 
 /** Önce bilgisayardaki Chrome, sonra Edge, en son Playwright'ın kendi tarayıcısı. */
 export async function tarayiciAc(gorunmez: boolean): Promise<Browser> {

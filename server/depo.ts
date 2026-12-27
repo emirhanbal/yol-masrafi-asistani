@@ -1,8 +1,11 @@
 // Yerel JSON saklama: hafıza, önbellek ve izler (observability).
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { hesapla, type MasrafGirdisi } from '../shared/masraf.ts'
+import type { GecmisTalep } from '../shared/sablon.ts'
+import { bugun } from '../shared/takvim.ts'
 import { ONBELLEK, VERI } from './ayar.ts'
 
 function jsonOku(yol: string): unknown {
@@ -53,6 +56,45 @@ export function hafizaGuncelle(degisiklik: unknown): Hafiza {
   yeni.projeler = [...new Set([...yeni.sonProjeler, ...yeni.projeler])].slice(0, 20)
   jsonYaz(hafizaYolu(), yeni)
   return yeni
+}
+
+// --- Masraf sitesindeki proje listesi (arayüzde öneri olarak görünür) ---
+export type ProjeListesi = { zaman: string; projeler: string[] }
+const projeYolu = () => join(VERI, 'projeler.json')
+
+export function projeListesiOku(): ProjeListesi {
+  const l = jsonOku(projeYolu()) as ProjeListesi | undefined
+  return Array.isArray(l?.projeler) ? l : { zaman: '', projeler: [] }
+}
+export function projeListesiYaz(projeler: string[]) {
+  if (projeler.length) jsonYaz(projeYolu(), { zaman: bugun(), projeler })
+}
+
+// --- Geçmiş talepler ---
+const gecmisYolu = () => join(VERI, 'gecmis.json')
+
+export function gecmisOku(): GecmisTalep[] {
+  const l = jsonOku(gecmisYolu())
+  return Array.isArray(l) ? (l as GecmisTalep[]) : []
+}
+/** Aynı ay ve proje yeniden doldurulursa eskisinin yerine geçer. */
+export function gecmiseEkle(g: MasrafGirdisi): GecmisTalep[] {
+  const s = hesapla(g)
+  if (s.eksikler.length) throw new Error(`Önce tamamla: ${s.eksikler.join(', ')}`)
+  const { yil, ay, projeler, km, tuketim, litreKurus } = g
+  const yeni: GecmisTalep = {
+    id: randomUUID(), kayit: new Date().toISOString(), yil, ay, projeler, gunler: [...g.gunler].sort(), km, tuketim, litreKurus,
+    hgsKurus: s.hgsKurus, otoparkKurus: s.otoparkKurus, toplamKurus: s.toplamKurus,
+  }
+  const ayni = (x: GecmisTalep) => x.yil === yil && x.ay === ay && x.projeler.join() === projeler.join()
+  const l = [yeni, ...gecmisOku().filter((x) => !ayni(x))].slice(0, 36)
+  jsonYaz(gecmisYolu(), l)
+  return l
+}
+export function gecmistenSil(id: string): GecmisTalep[] {
+  const l = gecmisOku().filter((x) => x.id !== id)
+  jsonYaz(gecmisYolu(), l)
+  return l
 }
 
 // --- Önbellek ---

@@ -15,6 +15,7 @@ type P = {
   hafizaYaz: (d: Partial<Hafiza>) => void
   basladi: RefObject<number>
   sifirla: () => void
+  gercekBitti: () => void
 }
 
 function Tutar({ kurus }: { kurus: number }) {
@@ -33,7 +34,7 @@ function Kopyala({ metin, ad }: { metin: string; ad: string }) {
   )
 }
 
-export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, hafizaYaz, basladi, sifirla }: P) {
+export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, hafizaYaz, basladi, sifirla, gercekBitti }: P) {
   const [form, setForm] = useState<FormDurumu | null>(null)
   const [hata, setHata] = useState('')
   const v = formVerisi(girdi)
@@ -45,6 +46,7 @@ export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, haf
       api.formDurum().then((d) => {
         setForm(d)
         if (d.asama === 'bitti' && !d.sahte && hafiza) {
+          gercekBitti()
           hafizaYaz({ sureler: [...hafiza.sureler, { tarih: bugun(), saniye: Math.round((Date.now() - basladi.current) / 1000) }].slice(-24) })
         }
       }).catch((h: Error) => { setHata(h.message); setForm(null) })

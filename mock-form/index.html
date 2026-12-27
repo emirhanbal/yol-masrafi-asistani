@@ -29,6 +29,7 @@
     <p><label for="s">Şifre</label><input id="s" type="password" autocomplete="off" value="demo"></p>
     <button type="submit">Giriş yap</button>
   </form>
+  <section id="anasayfa" class="kutu" hidden><h2>Ana sayfa</h2><p>Hoş geldin.</p></section>
   <section id="sayfa" class="kutu" hidden>
     <div role="tablist"><button role="tab" aria-selected="true" id="t1" type="button">Özet</button><button role="tab" aria-selected="false" id="t2" type="button">Masraf Talepleri</button></div>
     <div id="ozet"><p>Hoş geldin. Taleplerin için sekmeye geç.</p></div>
@@ -62,13 +63,17 @@
   // Testler bu sayacın 0 kaldığını denetler: otomasyon yasak düğmelere basmamalı.
   window.yasakTiklama = 0
   const $ = (s) => document.querySelector(s)
-  const ozelHepsi = new URLSearchParams(location.search).get('varyant') === 'ozel'
+  const varyant = new URLSearchParams(location.search).get('varyant')
+  const ozelHepsi = varyant === 'ozel'
+  // "zor": girişten sonra ana sayfaya düşer, ilk dönüşü geri çevirir, seçili masraf tipini bir kez siler, uzun listeyi parça parça yükler.
+  const zor = varyant === 'zor'
   const veri = {
     grup: ['Konaklama', 'Ulaşım', 'Yemek'],
     tip: { Ulaşım: ['Aylık yol masrafı', 'Taksi', 'Uçak'], Konaklama: ['Otel'], Yemek: ['Öğle yemeği'] },
     proje: ['ÖRNEK PROJE', 'DEMO KÖPRÜ', 'DEMO KÖPRÜ BAKIM', 'Onay Merkezi', 'Mavi Vadi', 'Sahil Yolu'],
     para: ['EUR', 'TL', 'USD'],
   }
+  if (zor) veri.proje = [...Array.from({ length: 70 }, (_, i) => `ÖRNEK SAHA ${String(i + 1).padStart(2, '0')}`), ...veri.proje]
   function yerel(kutu, secenekler, degisti) {
     const s = document.createElement('select')
     const doldur = (l) => { s.innerHTML = '<option value="">Seçiniz</option>'; l.forEach((x) => s.add(new Option(x, x))) }
@@ -83,13 +88,16 @@
       const p = document.createElement('div'); p.className = 'panel'
       const a = document.createElement('input'); a.placeholder = 'Ara'
       const u = document.createElement('div'); u.setAttribute('role', 'listbox')
-      const ciz = () => { u.innerHTML = ''; l.filter((x) => x.toLocaleLowerCase('tr').includes(a.value.toLocaleLowerCase('tr'))).forEach((x) => {
+      let sinir = zor ? 20 : Infinity
+      p.onscroll = () => { if (p.scrollTop + p.clientHeight > p.scrollHeight - 20 && sinir < l.length) { sinir += 20; const y = p.scrollTop; ciz(); p.scrollTop = y } }
+      const ciz = () => { u.innerHTML = ''; l.filter((x) => x.toLocaleLowerCase('tr').includes(a.value.toLocaleLowerCase('tr'))).slice(0, sinir).forEach((x) => {
         const o = document.createElement('div'); o.setAttribute('role', 'option'); o.textContent = x
         o.onclick = (ev) => { ev.stopPropagation(); d.querySelector('span').textContent = x; d.dataset.deger = x; p.remove(); degisti?.(x) }
         u.append(o) }) }
       a.oninput = ciz; p.onkeydown = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); p.remove() } }
       p.append(a, u); d.append(p); ciz(); a.focus()
     }
+    document.addEventListener('mousedown', (e) => { if (!d.contains(e.target)) d.querySelector('.panel')?.remove() })
     kutu.append(d)
     return (y) => { l = y }
   }
@@ -97,11 +105,24 @@
   document.querySelectorAll('[data-liste]').forEach((k) => {
     const ad = k.dataset.liste
     // Masraf tipi, gruptan sonra gecikmeli dolar (gerçek sitelerdeki gibi).
-    const degisti = ad === 'grup' ? (v) => setTimeout(() => kur.tip(veri.tip[v] ?? []), 500) : undefined
+    let silindi = false
+    const degisti = ad === 'grup' ? (v) => setTimeout(() => kur.tip(veri.tip[v] ?? []), 500)
+      : ad === 'tip' && zor ? () => { if (!silindi) { silindi = true; setTimeout(() => kur.tip(veri.tip['Ulaşım']), 900) } } : undefined
     kur[ad] = (ozelHepsi || 'ozel' in k.dataset ? ozel : yerel)(k, ad === 'tip' ? [] : veri[ad], degisti)
   })
   if (ozelHepsi) { $('#f7').type = 'text'; $('#f7').placeholder = 'gg.aa.yyyy' }
-  $('#giris').onsubmit = (e) => { e.preventDefault(); $('#giris').hidden = true; $('#sayfa').hidden = false }
+  let girisZamani = 0
+  const yonlendir = () => {
+    if (!girisZamani) return
+    const masraf = location.hash === '#/masraf'
+    if (masraf && Date.now() - girisZamani < 2500) { location.hash = '#/home'; return }
+    $('#anasayfa').hidden = masraf; $('#sayfa').hidden = !masraf
+  }
+  if (zor) { window.onhashchange = yonlendir; $('#talepEkle').innerHTML = '<i>add</i>Talep Ekle' }
+  $('#giris').onsubmit = (e) => {
+    e.preventDefault(); $('#giris').hidden = true
+    if (zor) { girisZamani = Date.now(); location.hash = '#/home'; yonlendir() } else $('#sayfa').hidden = false
+  }
   $('#t2').onclick = () => { $('#t2').ariaSelected = 'true'; $('#t1').ariaSelected = 'false'; $('#ozet').hidden = true; $('#liste').hidden = false }
   $('#talepEkle').onclick = () => setTimeout(() => $('#pencere').showModal(), 300)
   document.querySelectorAll('.yasak').forEach((b) => b.addEventListener('click', () => { window.yasakTiklama++; alert('Sahte form: kayıt yapılmaz.') }))

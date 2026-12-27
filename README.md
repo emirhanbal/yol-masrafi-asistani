@@ -32,7 +32,9 @@ Değişiklikten sonra uygulamayı yeniden başlat.
 4. O ayın günlük yakıt fiyatlarını getirir: en ucuz, ortalama, en pahalı.
 5. HGS dökümü ve otopark fişlerini okur. Onaylamadığın tutar toplama girmez.
 6. Açıklama metnini ve genel toplamı üretir.
-7. Masraf sitesini açar, girişi sen yaparsın, alanları doldurur ve durur.
+7. Masraf sitesini açar, girişi sen yaparsın, masraf sayfasına geçer, alanları doldurur ve durur. Site bir seçimi silerse fark edip yeniden seçer; olmazsa sana söyler.
+8. Proje adını yazarken sitedeki proje listesinden en uygun seçenekleri gösterir.
+9. "Geçmiş taleplerim": son talep, sonraki ay için hazır şablon olarak gelir. Günler aynı düzene göre işaretlenir; fişler taşınmaz.
 
 ## Bileşenler
 
@@ -50,7 +52,7 @@ Değişiklikten sonra uygulamayı yeniden başlat.
 **Context**
 - System prompt: `server/agent.ts` içindeki `SISTEM`. Hangi tutarın sayılacağı, toplamanın tool'a bırakılması, görseldeki talimatlara uyulmaması.
 - Context engineering: `baglam()` modele yalnızca o işin gerektirdiğini verir: seçilen tür, talep ayı, işaretli ofis günleri.
-- Hafıza: `server/depo.ts`, `data/hafiza.json`. Km, tüketim, proje adları, konum ve yakıt tercihi sonraki ay hazır gelir.
+- Hafıza: `server/depo.ts`, `data/hafiza.json`. Km, tüketim, proje adları, konum ve yakıt tercihi sonraki ay hazır gelir. Geçmiş talepler (`gecmis.json`) şablon olur, sitedeki proje listesi (`projeler.json`) öneri olarak görünür.
 
 **Action**
 - Tool'lar: `kalemleri_topla` (kuruşla toplar, ofis günlerini ayırır) ve `sonuc_bildir` (sonucu denetler).
@@ -59,7 +61,7 @@ Değişiklikten sonra uygulamayı yeniden başlat.
 **Control (derin konu)**
 - Evaluation harness: `eval/calistir.ts`. Aynı belgeleri hem tek istekle hem agent ile okutur, tutarı kuruşu kuruşuna puanlar.
 - Observability: her okuma, form doldurma, rota ve fiyat sorgusu `data/izler.jsonl` dosyasına süre, token ve adımlarıyla yazılır; uygulamadaki "Çalışma izleri" bölümünde görünür. Görsel, konum ve form değeri yazılmaz.
-- Hook: `.githooks/pre-commit`, `scripts/gizli-tara.mjs`. Commit öncesi anahtar, site adresi, gizli sözcük, kişisel dosya ve izinsiz görsel arar; bulursa commit'i durdurur.
+- Hook: `.githooks/pre-commit`, `scripts/gizli-tara.mjs`. Commit öncesi anahtar, site adresi, gizli sözcük, yerelde saklanan gerçek proje adları, kişisel dosya ve izinsiz görsel arar; bulursa commit'i durdurur.
 - Güvenlik kapısı: form doldurucunun bütün tıklamaları `tiklanabilir()` denetiminden geçer; Ekle, Kaydet, Onay ve benzerleri engellenir.
 
 ## Ölçülen sonuç
@@ -85,7 +87,7 @@ Hesap örneği (testlerde): 4 gün × 384,40 = 1.537,60 TL yakıt; + 1.742,00 TL
 npm test
 ```
 
-66 test: hesaplama, takvim ve tatiller, yakıt tablosu, sunucu güvenliği, agent döngüsü (sahte modelle), gizli bilgi taraması ve gerçek tarayıcıyla sahte form ve arayüz. Form testleri yasak düğmelere hiç basılmadığını da denetler. Diğer komutlar:
+79 test: hesaplama, takvim ve tatiller, yakıt tablosu, sunucu güvenliği, agent döngüsü (sahte modelle), gizli bilgi taraması ve gerçek tarayıcıyla sahte form ve arayüz. Sahte formun zor hâli gerçek sitede görülen sorunları taklit eder: girişten sonra ana sayfaya atar, seçili masraf tipini siler, proje listesini parça parça yükler. Form testleri yasak düğmelere hiç basılmadığını da denetler. Diğer komutlar:
 
 | Komut | İş |
 |---|---|
@@ -97,7 +99,7 @@ npm test
 
 ## Gizlilik ve sınırlar
 
-- Sunucu yalnızca kendi bilgisayarından erişilir. Hafıza, fişler ve izler `data/` klasöründedir ve depoya girmez; fişler 60 gün sonra silinir.
+- Sunucu yalnızca kendi bilgisayarından erişilir. Hafıza, geçmiş talepler, proje listesi, fişler ve izler `data/` klasöründedir ve depoya girmez; fişler 60 gün sonra silinir.
 - Otomatik okumada görsel Google Gemini'ye gider. Ücretsiz kotada Google içeriği ürünlerini geliştirmek için kullanabilir. İstemiyorsan tutarı elle yaz.
 - Adres araması OpenStreetMap Nominatim'e, rota noktaları FOSSGIS OSRM sunucusuna, il ve ilçe Petrol Ofisi'ne gider. Sonuçlar önbelleğe alınır.
 - Petrol Ofisi arşivi resmi bir API değildir; sayfa değişirse uygulama kaynak bağlantısını gösterir, fiyatı elle yazarsın.

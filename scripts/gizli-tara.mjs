@@ -29,6 +29,18 @@ export function envDegerleri(metin) {
   return l
 }
 
+/** Uygulamanın yerelde sakladığı gerçek proje adları; kısa ve genel adlar atlanır. */
+export function projeAdlari(...metinler) {
+  return metinler.flatMap((m) => {
+    try {
+      const p = JSON.parse(m).projeler
+      return Array.isArray(p) ? p.filter((x) => typeof x === 'string' && x.length >= 8) : []
+    } catch {
+      return []
+    }
+  })
+}
+
 export function tara(yol, icerik, degerler = []) {
   const b = []
   if (YASAK_YOL.test(yol)) b.push('commit edilmemesi gereken dosya')
@@ -46,7 +58,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28 })
   const hepsi = process.argv.includes('--hepsi')
   const dosyalar = git(...(hepsi ? ['ls-files', '-z'] : ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'])).split('\0').filter(Boolean)
-  const degerler = existsSync('.env') ? envDegerleri(readFileSync('.env', 'utf8')) : []
+  const oku = (y) => (existsSync(y) ? readFileSync(y, 'utf8') : '')
+  const degerler = [...envDegerleri(oku('.env')), ...projeAdlari(oku('data/projeler.json'), oku('data/hafiza.json'))]
   let sorun = 0
   for (const d of dosyalar) {
     // Diskteki değil, commit'e giren hâli taranır.

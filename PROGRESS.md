@@ -25,7 +25,7 @@
 - [x] 2. Arayüz
 - [x] 3. Harita ve yakıt fiyatı
 - [x] 4. Fiş okuma + evaluation
-- [ ] 5. Sahte form ve Playwright (tamam), sonra gerçek site (kullanıcının girişiyle denenecek)
+- [ ] 5. Sahte form ve Playwright (tamam), sonra gerçek site (ilk deneme yapıldı, düzeltmeler ikinci denemeyi bekliyor)
 - [ ] 6. README (tamam), video demo (tamam), teslim
 
 ## Günlük
@@ -50,3 +50,10 @@
 - Telefonda sayfa 111 piksel taşıyordu; ızgara sütunları düzeltildi.
 - `gemini-3.8-flash` ölçüm sırasında 30 saniyede bile yanıt vermedi. Varsayılan model `gemini-3.5-flash-lite` oldu, isteklere 40 saniye sınırı ve yedek modele geçiş eklendi.
 - İlk değerlendirmede taban 8/16 çıktı, ama istemi HGS'nin toplanacağını söylemiyordu; karşılaştırma haksızdı. Tabana agent ile aynı kurallar verildi: 15/16. Agent iki koşuda da 16/16.
+
+**Gerçek sitedeki ilk deneme ve kullanıcı geri bildirimi**
+- Masraf Tipi boş kaldı, ama uygulama "dolduruldu" dedi: doğru seçeneğe basılıyor, site sonradan siliyordu. Artık her seçim alanda görünüyor mu diye bakılıyor, en sonda bütün alanlar yeniden denetleniyor. Tutmayan alan "dolduruldu" sayılmıyor.
+- Girişten sonra site ana sayfada kaldı: masraf adresine yalnızca bir kez dönülüyordu. Şimdi sayfa açılana kadar en çok altı kez deneniyor; giriş ya da kod ekranındayken sayfa değiştirilmiyor.
+- İstek üzerine proje önerileri ve "Geçmiş taleplerim" şablonu eklendi. Geçen ayın litre fiyatı da geliyor, ama ekranda eski olduğu yazıyor.
+- Testler iki hata daha yakaladı: Escape bütün talep penceresini kapatabiliyordu; simgesi yazıya bitişik "addEkle" düğmesi güvenlik kapısından geçiyordu. İkisi de düzeltildi.
+- Commit öncesi tarama artık yerelde saklanan gerçek proje adlarını da arıyor.

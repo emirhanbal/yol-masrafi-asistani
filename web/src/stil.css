@@ -84,6 +84,29 @@ input::placeholder { color: #64788b; }
 .ay-secici { display: flex; align-items: center; gap: 6px; min-height: 44px; }
 .ay-secici strong { min-width: 128px; text-align: center; font-size: 1.12rem; }
 
+/* Proje önerileri */
+.oneri-kutu { position: relative; }
+.oneriler { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 268px; overflow-y: auto; margin: 0; padding: 5px; list-style: none; background: #fff; border: 2px solid var(--devlet); border-radius: 9px; box-shadow: 0 10px 26px #14263a33; font-weight: 500; }
+.oneriler li { padding: 9px 10px; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.oneriler li:hover { background: #eef3fd; }
+.oneriler li[aria-selected=true] { background: var(--devlet); color: #fff; }
+.liste-getir { font-weight: 400; color: var(--soluk); }
+.liste-getir p { margin: 0; }
+.satir:has(.oneri-kutu) { align-items: start; }
+.satir:has(.oneri-kutu) .ay-secici { margin-top: 26px; }
+
+/* Geçmiş talepler */
+.gecmis { background: #ffffffb0; border-radius: 14px; padding: 14px 20px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.gecmis-bas { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 16px; }
+.gecmis h2 { margin: 0; font-size: 1.1rem; font-weight: 750; }
+.gecmis ul { margin: 0; padding: 0; list-style: none; }
+.gecmis li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--cizgi); }
+.gecmis li > div { flex: 1 1 220px; min-width: 0; display: grid; }
+.gecmis li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gecmis li small { color: var(--soluk); }
+.gecmis li > b { font-variant-numeric: tabular-nums; }
+.gecmis li.kullanilan strong { color: var(--otoyol); }
+
 /* Takvim */
 .takvim { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 560px; }
 .gun-adi { text-align: center; font-size: 0.85rem; font-weight: 650; color: var(--soluk); }
@@ -189,6 +212,7 @@ summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
 @media (max-width: 560px) {
   .fis-ekle, .fiyat-secimi { grid-template-columns: 1fr; }
   .bolum-ic { padding: 14px; }
+  .satir:has(.oneri-kutu) .ay-secici { margin-top: 0; }
   .kucuk { width: 64px; height: 88px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { formVerisi } from '../shared/masraf.ts'
 import { VERI } from '../server/ayar.ts'
-import { FormDoldurucu, tiklanabilir } from '../server/form.ts'
+import { FormDoldurucu, tiklanabilir, yerinde } from '../server/form.ts'
 import { uygulamaKur } from '../server/uygulama.ts'
 
 const { app } = uygulamaKur()
@@ -84,6 +84,23 @@ describe.concurrent('form doldurucu', () => {
     expect(d.alanlar.filter((a) => a.durum === 'bulunamadi')).toEqual([])
     expect(sayfa).toMatchObject({ proje: 'DEMO KÖPRÜ', grup: 'Ulaşım', tip: 'Aylık yol masrafı', para: 'TL', tarih: '01.09.2026', yasak: 0 })
   })
+  it('ana sayfaya atan, seçimi silen ve listeyi parça parça yükleyen sitede de tamamlar', async () => {
+    const { d, sayfa } = await calistir(`${taban}?varyant=zor#/masraf`, 'Sahil Yolu')
+    expect(d, d.mesaj).toMatchObject({ asama: 'bitti' })
+    expect(d.alanlar.filter((a) => a.durum === 'bulunamadi')).toEqual([])
+    expect(sayfa).toMatchObject({ grup: 'Ulaşım', tip: 'Aylık yol masrafı', proje: 'Sahil Yolu', para: 'TL', yasak: 0 })
+  })
+  it('yalnızca proje listesini okur, formu doldurmaz', async () => {
+    let gelen: string[] = []
+    const f = new FormDoldurucu((l) => (gelen = l))
+    const is = f.baslat({ url: `${taban}?varyant=zor#/masraf`, veri: null, gorselYolu: null, sahte: true, gorunmez: true })
+    await bekle(() => f.durum.asama === 'giris-bekliyor')
+    await f.sayfa!.click('#giris button')
+    expect(await is).toMatchObject({ asama: 'bitti', alanlar: [], mesaj: '76 proje alındı' })
+    expect(gelen).toHaveLength(76)
+    expect(gelen).toContain('Sahil Yolu')
+    expect(f.sayfa).toBeNull()
+  })
   it('proje listede yoksa kullanıcıya sorar', async () => {
     const { d, sayfa } = await calistir(taban, 'Olmayan', 'Onay Merkezi')
     expect(d, d.mesaj).toMatchObject({ asama: 'bitti' })
@@ -109,6 +126,12 @@ describe('form uç noktası', () => {
 })
 
 describe('tıklama kapısı', () => {
-  it.each(['Ekle', '+ Ekle', 'Kaydet', 'Kaydet ve Çık', 'Onayla', 'Onaya Gönder', 'ONAY', 'Yeni Ekle', 'Submit'])('"%s" yasak', (m) => expect(tiklanabilir(m)).toBe(false))
-  it.each(['Talep Ekle', '+ Talep Ekle', 'Masraf Talepleri'])('"%s" serbest', (m) => expect(tiklanabilir(m)).toBe(true))
+  it.each(['Ekle', '+ Ekle', 'Kaydet', 'Kaydet ve Çık', 'Onayla', 'Onaya Gönder', 'ONAY', 'Yeni Ekle', 'Submit', 'addEkle', 'saveKaydet', 'sendOnaya Gönder'])('"%s" yasak', (m) => expect(tiklanabilir(m)).toBe(false))
+  it.each(['Talep Ekle', '+ Talep Ekle', 'addTalep Ekle', 'Masraf Talepleri'])('"%s" serbest', (m) => expect(tiklanabilir(m)).toBe(true))
+  it('masraf sayfasında olup olmadığını # adreslerinde de anlar', () => {
+    const hedef = 'https://ornek.test/#/talep/masraf'
+    expect(yerinde('https://ornek.test/#/home', hedef)).toBe(false)
+    expect(yerinde('https://ornek.test/#/talep/masraf?sayfa=1', hedef)).toBe(true)
+    expect(yerinde('https://giris.ornek.test/#/talep/masraf', hedef)).toBe(false)
+  })
 })

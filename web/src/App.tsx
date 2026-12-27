@@ -1,21 +1,36 @@
 import { motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { hesapla, projeleriAyir, type MasrafGirdisi } from '../../shared/masraf.ts'
-import { kurusOku, ondalikOku } from '../../shared/para.ts'
-import { AYLAR } from '../../shared/takvim.ts'
-import { api, type Hafiza } from './api.ts'
+import { kurusOku, kurusYaz, ondalikOku } from '../../shared/para.ts'
+import { sablonGunleri, sonrakiAy, type GecmisTalep } from '../../shared/sablon.ts'
+import { AYLAR, bugun } from '../../shared/takvim.ts'
+import { api, type Hafiza, type ProjeListesi } from './api.ts'
 import { Fisler, gecerliOnay, type FisKalemi } from './Fisler.tsx'
+import { Gecmis } from './Gecmis.tsx'
 import { Izler } from './Izler.tsx'
 import { Mesafe } from './Mesafe.tsx'
 import { Ozet } from './Ozet.tsx'
+import { ProjeAlani } from './ProjeAlani.tsx'
 import { Takvim } from './Takvim.tsx'
 import { Yakit } from './Yakit.tsx'
 
-type Taslak = { yil: number; ay: number; proje: string; gunler: string[]; km: string; tuketim: string; litre: string; kalemler: FisKalemi[]; ilkGorsel: string | null }
+type Taslak = {
+  yil: number; ay: number; proje: string; gunler: string[]; km: string; tuketim: string; litre: string; kalemler: FisKalemi[]; ilkGorsel: string | null
+  /** Bu taslağın hazırlandığı geçmiş talep; gün ve fiyat değiştirilene kadar "ondan geldi" diye belirtilir. */
+  sablon: GecmisTalep | null; gunSablondan: boolean; litreSablondan: boolean
+  /** Gerçek forma yazıldığı gün; ay değişince yeni taslak açılır. */
+  bitti: string | null
+}
 
 const TASLAK = 'yol-masrafi-taslak'
 const simdi = new Date()
-const BOS: Taslak = { yil: simdi.getFullYear(), ay: simdi.getMonth() + 1, proje: '', gunler: [], km: '', tuketim: '', litre: '', kalemler: [], ilkGorsel: null }
+const BOS: Taslak = { yil: simdi.getFullYear(), ay: simdi.getMonth() + 1, proje: '', gunler: [], km: '', tuketim: '', litre: '', kalemler: [], ilkGorsel: null, sablon: null, gunSablondan: false, litreSablondan: false, bitti: null }
+
+/** Geçen talep, bu ay için hazır taslağa dönüşür. Fişler taşınmaz: tutarlar o aya aittir. */
+function sablondan(g: GecmisTalep, ayIcin = sonrakiAy(g.yil, g.ay)): Taslak {
+  const gunler = sablonGunleri(g, ayIcin.yil, ayIcin.ay)
+  return { ...BOS, ...ayIcin, proje: g.projeler.join(' ve '), gunler, km: g.km, tuketim: g.tuketim, litre: kurusYaz(g.litreKurus), sablon: g, gunSablondan: gunler.length > 0, litreSablondan: true }
+}
 
 function taslakOku(): Taslak {
   try {
@@ -31,35 +46,42 @@ function taslakOku(): Taslak {
 export function App() {
   const [t, setT] = useState(taslakOku)
   const [hafiza, setHafiza] = useState<Hafiza | null>(null)
+  const [gecmis, setGecmis] = useState<GecmisTalep[]>([])
+  const [projeListesi, setProjeListesi] = useState<ProjeListesi | null>(null)
   const [durum, setDurum] = useState<{ okumaVar: boolean; formUrlVar: boolean; model: string } | null>(null)
   const [hata, setHata] = useState('')
   const basladi = useRef(Date.now())
   const yaz = (d: Partial<Taslak>) => setT((e) => ({ ...e, ...d }))
 
   useEffect(() => {
-    Promise.all([api.hafiza(), api.durum()])
-      .then(([h, d]) => {
+    Promise.all([api.hafiza(), api.durum(), api.gecmis(), api.projeler()])
+      .then(([h, d, g, p]) => {
         setHafiza(h)
         setDurum(d)
+        setGecmis(g)
+        setProjeListesi(p)
         // Geçen aydan bilinenler hazır gelsin.
-        setT((e) => ({ ...e, km: e.km || h.km, tuketim: e.tuketim || h.tuketim, proje: e.proje || h.sonProjeler.join(' ve ') }))
+        const yeniGerek = (e: Taslak) => (e.bitti ? e.bitti.slice(0, 7) !== bugun().slice(0, 7) : !e.gunler.length && !e.kalemler.length && !e.litre && !e.sablon)
+        setT((e) => (g[0] && yeniGerek(e) ? sablondan(g[0]) : { ...e, km: e.km || h.km, tuketim: e.tuketim || h.tuketim, proje: e.proje || h.sonProjeler.join(' ve ') }))
       })
       .catch((h: Error) => setHata(h.message))
   }, [])
   useEffect(() => localStorage.setItem(TASLAK, JSON.stringify(t)), [t])
 
+  // Önce kullanılmış projeler, sonra sitedeki listenin kalanı.
+  const projeSecenekleri = useMemo(() => [...new Set([...(hafiza?.projeler ?? []), ...(projeListesi?.projeler ?? [])])], [hafiza?.projeler, projeListesi])
   const girdi: MasrafGirdisi = useMemo(
     () => ({
       yil: t.yil,
       ay: t.ay,
-      projeler: projeleriAyir(t.proje),
+      projeler: projeleriAyir(t.proje, projeSecenekleri),
       gunler: t.gunler,
       km: t.km,
       tuketim: t.tuketim,
       litreKurus: kurusOku(t.litre) ?? 0,
       kalemler: t.kalemler.map((k) => ({ tur: k.tur, tutarKurus: kurusOku(k.tutar) ?? 0, onayli: gecerliOnay(k, t.gunler) })),
     }),
-    [t],
+    [t, projeSecenekleri],
   )
   const sonuc = useMemo(() => hesapla(girdi), [girdi])
   const hafizaYaz = (d: Partial<Hafiza>) => void api.hafizaYaz(d).then(setHafiza).catch(() => {})
@@ -71,12 +93,20 @@ export function App() {
     !!ondalikOku(t.tuketim, 5) && girdi.litreKurus > 0,
     t.kalemler.length > 0 && t.kalemler.every((k) => gecerliOnay(k, t.gunler)),
   ]
-  const ayDegis = (yil: number, ay: number) => yaz({ yil, ay, gunler: [], litre: '' })
+  const ayDegis = (yil: number, ay: number) => yaz({
+    yil, ay,
+    gunler: t.sablon && t.gunSablondan ? sablonGunleri(t.sablon, yil, ay) : [],
+    litre: t.litreSablondan ? t.litre : '',
+  })
   const ayKaydir = (n: number) => {
     const d = new Date(t.yil, t.ay - 1 + n, 1)
     ayDegis(d.getFullYear(), d.getMonth() + 1)
   }
-  const oncekiler = (hafiza?.projeler ?? []).filter((p) => !girdi.projeler.includes(p)).slice(0, 6)
+  const uygula = (y: Taslak) => {
+    basladi.current = Date.now()
+    setT(y)
+  }
+  const gecmisIsi = (is: Promise<GecmisTalep[]>) => void is.then(setGecmis).catch((h: Error) => setHata(h.message))
 
   return (
     <>
@@ -84,6 +114,13 @@ export function App() {
       <main className="duzen">
         <div className="adimlar">
           {hata && <p className="uyari kirmizi" role="alert">{hata}</p>}
+          <Gecmis
+            liste={gecmis}
+            kullanilan={t.sablon?.id ?? null}
+            kullan={(g) => (!t.kalemler.length || window.confirm('Eklediğin fişler silinip bu talep şablon yapılsın mı?')) && uygula(sablondan(g))}
+            sil={(g) => window.confirm(`${AYLAR[g.ay - 1]} ${g.yil} talebi geçmişten silinsin mi?`) && gecmisIsi(api.gecmisSil(g.id))}
+            kaydet={sonuc.eksikler.length ? null : () => gecmisIsi(api.gecmisEkle(girdi))}
+          />
           <Bolum no={1} ad="Ay ve proje" tamam={tamam[0]!}>
             <div className="satir">
               <div className="ay-secici">
@@ -91,28 +128,27 @@ export function App() {
                 <strong aria-live="polite">{AYLAR[t.ay - 1]} {t.yil}</strong>
                 <button type="button" className="ikon" onClick={() => ayKaydir(1)} aria-label="Sonraki ay">›</button>
               </div>
-              <label className="alan genis">
-                Proje adı
-                <input value={t.proje} onChange={(e) => yaz({ proje: e.target.value })} placeholder="Birden çoksa araya “ve” yaz" />
-              </label>
+              <ProjeAlani
+                deger={t.proje}
+                degis={(proje) => yaz({ proje })}
+                secenekler={projeSecenekleri}
+                liste={projeListesi}
+                listeGeldi={() => void api.projeler().then(setProjeListesi).catch((h: Error) => setHata(h.message))}
+                formUrlVar={durum?.formUrlVar ?? false}
+              />
             </div>
-            {oncekiler.length > 0 && (
-              <div className="secenekler">
-                {oncekiler.map((p) => (
-                  <button type="button" className="hap" key={p} onClick={() => yaz({ proje: [...girdi.projeler, p].join(' ve ') })}>+ {p}</button>
-                ))}
-              </div>
-            )}
             {girdi.projeler.length > 1 && <p className="ipucu">Formdaki listede ilk proje seçilir: {girdi.projeler[0]}</p>}
           </Bolum>
           <Bolum no={2} ad="Ofis günleri" tamam={tamam[1]!}>
-            <Takvim yil={t.yil} ay={t.ay} secili={t.gunler} degis={(gunler) => yaz({ gunler })} />
+            <Takvim yil={t.yil} ay={t.ay} secili={t.gunler} degis={(gunler) => yaz({ gunler, gunSablondan: false })} />
+            {t.gunSablondan && t.sablon && <p className="uyari">Günler {AYLAR[t.sablon.ay - 1]} talebindeki düzene göre işaretlendi. Gitmediğin günleri kaldır.</p>}
           </Bolum>
           <Bolum no={3} ad="Mesafe" tamam={tamam[2]!}>
             <Mesafe km={t.km} kmYaz={(km) => yaz({ km })} hafiza={hafiza} hafizaYaz={hafizaYaz} />
           </Bolum>
           <Bolum no={4} ad="Yakıt" tamam={tamam[3]!}>
-            <Yakit yil={t.yil} ay={t.ay} gunler={t.gunler} tuketim={t.tuketim} litre={t.litre} yaz={yaz} hafiza={hafiza} hafizaYaz={hafizaYaz} />
+            <Yakit yil={t.yil} ay={t.ay} gunler={t.gunler} tuketim={t.tuketim} litre={t.litre} yaz={(d) => yaz(d.litre === undefined ? d : { ...d, litreSablondan: false })} hafiza={hafiza} hafizaYaz={hafizaYaz} />
+            {t.litreSablondan && t.sablon && <p className="uyari">Litre fiyatı {AYLAR[t.sablon.ay - 1]} talebinden geldi. Bu ayın fiyatı için “Ayın fiyatlarını getir”e bas.</p>}
           </Bolum>
           <Bolum no={5} ad="HGS ve otopark" tamam={tamam[4]!}>
             <Fisler
@@ -135,10 +171,12 @@ export function App() {
           hafiza={hafiza}
           hafizaYaz={hafizaYaz}
           basladi={basladi}
-          sifirla={() => {
-            basladi.current = Date.now()
-            setT({ ...BOS, km: hafiza?.km ?? '', tuketim: hafiza?.tuketim ?? '' })
+          gercekBitti={() => {
+            yaz({ bitti: bugun() })
+            gecmisIsi(api.gecmis())
+            void api.projeler().then(setProjeListesi).catch(() => {})
           }}
+          sifirla={() => uygula(gecmis[0] ? sablondan(gecmis[0]) : { ...BOS, km: hafiza?.km ?? '', tuketim: hafiza?.tuketim ?? '' })}
         />
       </main>
     </>
