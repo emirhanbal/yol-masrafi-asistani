@@ -1,3 +1,4 @@
+import { adresOku } from '../server/ayar.ts'
 import { request } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -52,4 +53,12 @@ describe('sunucu', () => {
     const y = await gonder('/api/form/baslat', { hedef: 'sahte', gorselId: null, girdi: { yil: 2026, ay: 8, projeler: [], gunler: [], km: '', tuketim: '', litreKurus: 0, kalemler: [] } })
     expect((await y.json()).hata).toContain('Proje adını yaz')
   })
+})
+
+it('.env adresindeki "#" bölümü kesilmez', () => {
+  const env = 'PORT=\n# açıklama\nFORM_URL=https://ornek.test/#/talep/masraf\r\nFORM_GIRIS_URL="https://ornek.test/#/giris?yol=masraf" # not\nBOS=\n'
+  expect(adresOku(env, 'FORM_URL')).toBe('https://ornek.test/#/talep/masraf')
+  expect(adresOku(env, 'FORM_GIRIS_URL')).toBe('https://ornek.test/#/giris?yol=masraf')
+  expect(adresOku(env, 'BOS')).toBe('')
+  expect(adresOku(env, 'YOK')).toBe('')
 })

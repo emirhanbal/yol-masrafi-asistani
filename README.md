@@ -87,7 +87,7 @@ Hesap örneği (testlerde): 4 gün × 384,40 = 1.537,60 TL yakıt; + 1.742,00 TL
 npm test
 ```
 
-80 test: hesaplama, takvim ve tatiller, yakıt tablosu, sunucu güvenliği, agent döngüsü (sahte modelle), gizli bilgi taraması ve gerçek tarayıcıyla sahte form ve arayüz. Sahte formun zor hâli gerçek sitede görülen sorunları taklit eder: girişten sonra ana sayfaya atar (bir hâlinde yalnızca kapalı menüdeki bağlantıyı kabul eder), seçili masraf tipini siler, proje listesini parça parça yükler, ana sayfasında hiç yüklenmeyen gömülü bir video bulundurur. Form testleri yasak düğmelere hiç basılmadığını da denetler. Diğer komutlar:
+82 test: hesaplama, takvim ve tatiller, yakıt tablosu, sunucu güvenliği, agent döngüsü (sahte modelle), gizli bilgi taraması ve gerçek tarayıcıyla sahte form ve arayüz. Sahte formun zor hâli gerçek sitede görülen sorunları taklit eder: girişten sonra ana sayfaya atar (bir hâlinde yalnızca kapalı menüdeki bağlantıyı kabul eder), seçili masraf tipini siler, proje listesini parça parça yükler, ana sayfasında hiç yüklenmeyen gömülü bir video bulundurur, giriş ekranını girişten sonra da sayfada bırakır. Form testleri yasak düğmelere hiç basılmadığını da denetler. Diğer komutlar:
 
 | Komut | İş |
 |---|---|

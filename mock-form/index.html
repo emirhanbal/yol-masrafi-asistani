@@ -67,9 +67,9 @@
   const ozelHepsi = varyant === 'ozel'
   // "zor": girişten sonra ana sayfaya düşer, ilk dönüşü geri çevirir, seçili masraf tipini bir kez siler, uzun listeyi parça parça yükler.
   // "menu": ayrıca adres elle değişince ana sayfaya döner, yalnızca (kapalı) menüdeki bağlantı çalışır.
-  // "cerceve": ana sayfada hiç yüklenmeyen gömülü video ve görünen bir şifre kutusu vardır (duyuru sayfalarındaki gibi).
+  // "cerceve": ana sayfada hiç yüklenmeyen gömülü video vardır; giriş ekranı girişten sonra da sayfada kalır (gerçek sitedeki gibi).
   const zor = ['zor', 'menu', 'cerceve'].includes(varyant)
-  if (varyant === 'cerceve') $('#anasayfa').insertAdjacentHTML('beforeend', '<input type="password" aria-label="Yeni şifre"><div style="height:6000px"></div><iframe loading="lazy" src="about:blank?video" title="Duyuru videosu"></iframe><iframe loading="lazy" src="/sahte-form/?video" title="Duyuru videosu 2"></iframe>')
+  if (varyant === 'cerceve') $('#anasayfa').insertAdjacentHTML('beforeend', '<div style="height:6000px"></div><iframe loading="lazy" src="about:blank?video" title="Duyuru videosu"></iframe><iframe loading="lazy" src="/sahte-form/?video" title="Duyuru videosu 2"></iframe>')
   let menuden = false
   $('#menu').onclick = () => { menuden = true }
   const veri = {
@@ -118,15 +118,16 @@
   if (ozelHepsi) { $('#f7').type = 'text'; $('#f7').placeholder = 'gg.aa.yyyy' }
   let girisZamani = 0
   const yonlendir = () => {
-    if (!girisZamani) return
+    if (!girisZamani) { if (varyant === 'cerceve' && location.hash !== '#/login') location.hash = '#/login'; return }
     const masraf = location.hash === '#/masraf'
     if (masraf && (varyant === 'menu' ? !menuden : Date.now() - girisZamani < 2500)) { location.hash = '#/home'; return }
     $('#anasayfa').hidden = masraf; $('#sayfa').hidden = !masraf
     if (!masraf) $('#ara').focus()
   }
+  if (varyant === 'cerceve') setTimeout(yonlendir, 100)
   if (zor) { window.onhashchange = yonlendir; $('#talepEkle').innerHTML = '<i>add</i>Talep Ekle' }
   $('#giris').onsubmit = (e) => {
-    e.preventDefault(); $('#giris').hidden = true
+    e.preventDefault(); $('#giris').hidden = varyant !== 'cerceve'
     if (zor) { girisZamani = Date.now(); location.hash = '#/home'; yonlendir() } else $('#sayfa').hidden = false
   }
   $('#t2').onclick = () => { $('#t2').ariaSelected = 'true'; $('#t1').ariaSelected = 'false'; $('#ozet').hidden = true; $('#liste').hidden = false }

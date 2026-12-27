@@ -121,6 +121,7 @@ export function uygulamaKur(secenek: { cagri?: ModelCagrisi; gorunmezForm?: bool
     // Toplam istemciden alınmaz, burada yeniden hesaplanır.
     void form.baslat({
       url: p.hedef === 'gercek' ? ayar.formUrl : `http://localhost:${port}/sahte-form/`,
+      ...(p.hedef === 'gercek' && ayar.formGirisUrl ? { girisUrl: ayar.formGirisUrl } : {}),
       veri: formVerisi(p.girdi),
       gorselYolu: p.gorselId ? gorselYolu(p.gorselId) : null,
       sahte: p.hedef === 'sahte',

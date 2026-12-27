@@ -70,3 +70,11 @@
 - En olası neden: uygulama her turda sayfadaki bütün çerçevelere bakıyor. Yüklenmemiş gömülü bir çerçeve (duyurudaki video gibi) hiç yanıt vermiyor ve döngü orada bekliyor; sayfa değişince çözülüyor. Playwright ile üretildi, sahte siteye eklendi, test eski kodla kaldı, yeni kodla geçti. Gerçek ana sayfada böyle bir çerçeve olduğu giriş yapılmadan doğrulanamadı.
 - Çerçeve denetimlerine süre sınırı kondu. Ana sayfadaki bir şifre kutusu ya da girişten önce basılmış bir düğme de artık geçişi durdurmuyor. Yanıt vermeyen çerçeve ve ana sayfa ize yazılıyor.
 - İstek üzerine "Girilen bilgileri temizle" düğmesi eklendi.
+
+**Gerçek sitedeki dördüncü deneme**
+- Geçiş yine olmadı; izde ne yanıt vermeyen çerçeve ne de ana sayfa vardı. Gömülü çerçeve tahmini yanlıştı (o hata gerçekti, ama sebep o değildi).
+- Bu kez tahmin yerine sitenin herkese açık ekran kodu, uydurma sunucu yanıtlarıyla yerelde çalıştırıldı (siteye giriş isteği gitmedi). Benzetimde giriş ekranı sayfa değişince de arkada kaldı ve uygulama "hâlâ giriş yapılıyor" sandı.
+- Artık şifre kutusu tek başına yetmiyor, adrese de bakılıyor. Ayrıca site, girişten sonra masraf sayfasına yönlendiren bir giriş bağlantısı sunuyor; isteğe bağlı `FORM_GIRIS_URL` ayarıyla ilk o açılıyor.
+- İki yol da benzetimde masraf sayfasına vardı. İz artık her adımda sayfa adını ve saniyeyi de yazıyor.
+- **Asıl neden sonradan bulundu:** Node'un `.env` okuyucusu tırnaksız değerde `#`ten sonrasını yorum sayıyor. `https://site/#/sayfa` adresi `https://site/` olarak okunuyordu; uygulama ana sayfayı masraf sayfası sanıp bekliyordu. Önceki üç düzeltme bu yüzden işe yaramadı. Adres artık dosyadan tam okunuyor ve testi var.
+- Ders: testler adresi doğrudan verdiği için ayar okuma hiç sınanmamıştı. İzlere sayfa adı yazılsaydı ilk denemede görülürdü.

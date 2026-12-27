@@ -36,9 +36,9 @@ const bekle = async (kosul: () => boolean | Promise<boolean>) => {
   throw new Error('Beklenen durum oluşmadı')
 }
 
-async function calistir(url: string, proje: string, projeSecimi?: string, projelerGeldi?: (l: string[]) => void) {
+async function calistir(url: string, proje: string, projeSecimi?: string, projelerGeldi?: (l: string[]) => void, girisUrl?: string) {
   const f = new FormDoldurucu(projelerGeldi)
-  const is = f.baslat({ url, veri: veri(proje), gorselYolu: gorsel, sahte: true, gorunmez: true })
+  const is = f.baslat({ url, ...(girisUrl ? { girisUrl } : {}), veri: veri(proje), gorselYolu: gorsel, sahte: true, gorunmez: true })
   await bekle(() => f.durum.asama === 'giris-bekliyor')
   // Girişi "kullanıcı" yapar; otomasyon giriş düğmesine basmaz.
   await new Promise((r) => setTimeout(r, 1200))
@@ -98,10 +98,15 @@ describe.concurrent('form doldurucu', () => {
     // Proje listesi doldururken sessizce öğrenilir; parça parça yüklense de tamdır.
     expect(liste).toHaveLength(76)
   })
-  it('ana sayfada yüklenmeyen gömülü video ve şifre kutusu olsa da takılmaz', async () => {
+  it('giriş ekranı arkada kalsa ve ana sayfada yüklenmeyen video olsa da takılmaz', async () => {
     const { d, sayfa } = await calistir(`${taban}?varyant=cerceve#/masraf`, 'Sahil Yolu')
     expect(d, d.mesaj).toMatchObject({ asama: 'bitti' })
     expect(sayfa).toMatchObject({ tip: 'Aylık yol masrafı', proje: 'Sahil Yolu', yasak: 0 })
+  })
+  it('sitenin yönlendiren giriş bağlantısıyla başlayınca da tamamlar', async () => {
+    const { d, sayfa } = await calistir(`${taban}?varyant=cerceve#/masraf`, 'Sahil Yolu', undefined, undefined, `${taban}?varyant=cerceve#/login`)
+    expect(d, d.mesaj).toMatchObject({ asama: 'bitti' })
+    expect(sayfa).toMatchObject({ proje: 'Sahil Yolu', yasak: 0 })
   })
   it('proje listede yoksa kullanıcıya sorar', async () => {
     const { d, sayfa } = await calistir(taban, 'Olmayan', 'Onay Merkezi')

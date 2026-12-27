@@ -9,7 +9,7 @@ const DESENLER = [
   ['API anahtarı', /\bsk-[A-Za-z0-9_-]{20,}/],
   ['GitHub anahtarı', /\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
   ['Özel anahtar', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ['Dolu gizli değişken', /^(GEMINI_API_KEY|FORM_URL)[ \t]*=[ \t]*\S+/m],
+  ['Dolu gizli değişken', /^(GEMINI_API_KEY|FORM_URL|FORM_GIRIS_URL)[ \t]*=[ \t]*\S+/m],
 ]
 const YASAK_YOL = /(^|\/)(\.env(\.(?!example$).*)?|data\/.*|PROJE-TR\.pdf)$/
 // Görsel ve video yalnızca uydurma veri içeren bu klasörlerden commit edilebilir.
@@ -20,11 +20,11 @@ const GORSEL_IZIN = /^(eval\/gorseller|docs|video\/assets)\//
 export function envDegerleri(metin) {
   const l = []
   for (const s of metin.split(/\r?\n/)) {
-    const m = /^\s*(GEMINI_API_KEY|FORM_URL|GIZLI_KELIMELER)\s*=\s*(.+?)\s*$/.exec(s)
+    const m = /^\s*(GEMINI_API_KEY|FORM_URL|FORM_GIRIS_URL|GIZLI_KELIMELER)\s*=\s*(["']?)(.+?)\2\s*$/.exec(s)
     if (!m) continue
-    if (m[1] === 'GIZLI_KELIMELER') l.push(...m[2].split(',').map((x) => x.trim()).filter((x) => x.length > 2))
-    else l.push(m[2])
-    if (m[1] === 'FORM_URL' && URL.canParse(m[2])) l.push(new URL(m[2]).hostname)
+    if (m[1] === 'GIZLI_KELIMELER') l.push(...m[3].split(',').map((x) => x.trim()).filter((x) => x.length > 2))
+    else l.push(m[3])
+    if (m[1].startsWith('FORM_') && URL.canParse(m[3])) l.push(new URL(m[3]).hostname)
   }
   return l
 }

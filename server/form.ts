@@ -16,7 +16,11 @@ export type FormDurumu = {
   sahte: boolean
   sureMs: number
 }
-export type FormGirdisi = { url: string; veri: FormVerisi; gorselYolu: string | null; sahte: boolean; gorunmez?: boolean }
+export type FormGirdisi = {
+  url: string
+  /** Sitenin "girişten sonra masraf sayfasına git" bağlantısı; varsa ilk bu açılır. */
+  girisUrl?: string
+  veri: FormVerisi; gorselYolu: string | null; sahte: boolean; gorunmez?: boolean }
 
 /** Baştaki "+" ya da simge yazısı ("add") atılmış düğme adı. Simge yalnızca "Talep Ekle"nin önündeyse atılır. */
 const dugmeAdi = (metin: string) => sade(metin).replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(add\w*|plus)\s*(?=talep ekle$)/, '')
@@ -281,6 +285,16 @@ async function sinirli<T>(is: Promise<T>, yedek: T, gecikti: () => void = () => 
 }
 
 const ANA_SAYFA = /(home|dashboard|anasayfa|main|index)\/?$/i
+const GIRIS_SAYFASI = /login|sign-?in|giris|oauth|sso|otp|verify/i
+const girisSayfasinda = (adres: string) => {
+  const u = new URL(adres)
+  return GIRIS_SAYFASI.test((u.pathname + u.hash).split('?')[0]!)
+}
+/** Yerel ize yazılacak sayfa adı: site adı, sorgu ve kod benzeri parçalar atılır. */
+const sayfaAdi = (adres: string) => {
+  const u = new URL(adres)
+  return (u.pathname + u.hash).split('?')[0]!.split('/').filter((p) => /^[a-z-]{2,30}$/i.test(p)).slice(0, 4).join('/') || 'kok'
+}
 const anaSayfada = (adres: string) => {
   const u = new URL(adres)
   return ANA_SAYFA.test((u.pathname + u.hash).split('?')[0]!)
@@ -346,7 +360,7 @@ export class FormDoldurucu {
       this.#tarayici = await tarayiciAc(!!g.gorunmez)
       const baglam = await this.#tarayici.newContext({ viewport: null, locale: 'tr-TR' })
       this.sayfa = await baglam.newPage()
-      await this.sayfa.goto(g.url, { waitUntil: 'domcontentloaded', timeout: 45_000 })
+      await this.sayfa.goto(g.girisUrl || g.url, { waitUntil: 'domcontentloaded', timeout: 45_000 })
       this.#ilerle('giris-bekliyor', 'Açılan tarayıcıda giriş yap. Gerisini ben sürdüreceğim.')
       const kare = await this.#formaGit(g.url, () => (dolumBas = performance.now()))
       this.#ilerle('ilerliyor', 'Alanlar dolduruluyor')
@@ -384,7 +398,15 @@ export class FormDoldurucu {
     let basildi = 0
     let sifreAdresi = ''
     const yanitsiz = () => not('yanitsiz-cerceve')
-    const not = (s: string) => { if (this.#gecis.at(-1) !== s && this.#gecis.length < 40) this.#gecis.push(s) }
+    const bas = Date.now()
+    const sonNotlar: string[] = []
+    // Takılma olursa hangi sayfada ve kaçıncı saniyede olduğu izden okunur.
+    const not = (s: string) => {
+      const sayfa = this.sayfa && !this.sayfa.isClosed() ? sayfaAdi(this.sayfa.url()) : '-'
+      if (sonNotlar.slice(-4).includes(s + sayfa) || this.#gecis.length >= 60) return
+      sonNotlar.push(s + sayfa)
+      this.#gecis.push(`${Math.round((Date.now() - bas) / 1000)}s ${sayfa}: ${s}`)
+    }
     while (Date.now() < son) {
       const sayfa = this.sayfa
       if (!sayfa || sayfa.isClosed()) throw new Error('Tarayıcı kapatıldı')
@@ -392,11 +414,13 @@ export class FormDoldurucu {
         const simdi = sayfa.url()
         // Yalnızca şifre alanının görünüp görünmediğine bakılır; değeri okunmaz.
         const kareler = await Promise.all(sayfa.frames().map(async (f) => ({ f, sifre: await sinirli<boolean | null>(f.locator('input[type=password]').first().isVisible().catch(() => false), null, yanitsiz) })))
-        // Girişten sonra varılan ana sayfadaki şifre kutusu (şifre değiştirme gibi) giriş ekranı sayılmaz.
-        const girisSonrasiAna = girisGoruldu && simdi !== sifreAdresi && anaSayfada(simdi) && !yerinde(simdi, url)
-        if (kareler.some((k) => k.sifre) && !girisSonrasiAna) {
+        if (sayfa.url() !== simdi) continue
+        // Bazı siteler giriş ekranını sayfa değişince de arkada bırakır. Bu yüzden şifre kutusu tek başına yetmez, adrese de bakılır.
+        const sifreVar = kareler.some((k) => k.sifre)
+        const girisEkrani = sifreVar && (!girisGoruldu || girisSayfasinda(simdi) || (simdi === sifreAdresi && !anaSayfada(simdi)))
+        if (girisEkrani) {
+          if (!girisGoruldu || girisSayfasinda(simdi)) sifreAdresi = simdi
           girisGoruldu = true
-          sifreAdresi = simdi
           not('sifre-ekrani')
           // Yanlış şifre gibi durumlarda deneme hakkı giriş bitmeden tükenmesin.
           donus = 0
@@ -404,7 +428,8 @@ export class FormDoldurucu {
           basildi = 0
           sekmeZamani = 0
         } else {
-          if (girisSonrasiAna) {
+          if (sifreVar) not('sifre-kutusu-kalmis')
+          if (girisGoruldu && anaSayfada(simdi) && !yerinde(simdi, url)) {
             not('ana-sayfa')
             basildi = 0
           }
@@ -470,9 +495,8 @@ export class FormDoldurucu {
   /** Sayfa değiştirmeye engel varsa adını döner. Giriş ya da kod ekranında kullanıcının işi bölünmez; ana sayfada engel aranmaz. */
   async #gecisEngeli(sayfa: Page, url: string): Promise<string | null> {
     const u = new URL(sayfa.url())
-    const yol = u.pathname + u.hash
     if (u.origin !== new URL(url).origin) return 'baska-site'
-    if (/login|sign-?in|giris|oauth|sso|otp|verify/i.test(yol)) return 'giris-sayfasi'
+    if (girisSayfasinda(sayfa.url())) return 'giris-sayfasi'
     if (anaSayfada(sayfa.url())) return null
     return sayfa.evaluate(() => {
       const a = document.activeElement
