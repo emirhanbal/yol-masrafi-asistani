@@ -30,7 +30,7 @@ export function Gecmis({ liste, kullanilan, kullan, sil, kaydet }: P) {
         <h2 id="gecmis-baslik">Geçmiş taleplerim</h2>
         {kaydet && <button type="button" className="baglanti" onClick={kaydet}>Bu talebi geçmişe kaydet</button>}
       </div>
-      {liste.length === 0 ? <p className="ipucu">Masraf formunu doldurunca talebin burada saklanır ve sonraki ay hazır gelir.</p> : <ul>{liste.slice(0, 2).map(satir)}</ul>}
+      {liste.length === 0 ? <p className="ipucu">“Masraf formunu doldur”a basınca talebin burada saklanır ve sonraki ay hazır gelir.</p> : <ul>{liste.slice(0, 2).map(satir)}</ul>}
       {liste.length > 2 && <details><summary>Daha eski {liste.length - 2} talep</summary><ul>{liste.slice(2).map(satir)}</ul></details>}
     </section>
   )

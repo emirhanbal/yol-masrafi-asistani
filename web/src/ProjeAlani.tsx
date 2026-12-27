@@ -1,20 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { projeleriAyir } from '../../shared/masraf.ts'
 import { oner } from '../../shared/metin.ts'
-import { trTarih } from '../../shared/takvim.ts'
-import { api, type FormDurumu, type ProjeListesi } from './api.ts'
 
 type P = {
   deger: string
   degis: (d: string) => void
   /** Önce daha önce kullanılanlar, sonra siteden gelenler. */
   secenekler: string[]
-  liste: ProjeListesi | null
-  listeGeldi: () => void
-  formUrlVar: boolean
 }
 
-export function ProjeAlani({ deger, degis, secenekler, liste, listeGeldi, formUrlVar }: P) {
+export function ProjeAlani({ deger, degis, secenekler }: P) {
   const [acik, setAcik] = useState(false)
   const [sira, setSira] = useState(-1)
   // Alana girince yazılı değerle süzmeden tüm liste görünür; yazınca süzülür.
@@ -78,42 +73,6 @@ export function ProjeAlani({ deger, degis, secenekler, liste, listeGeldi, formUr
           </ul>
         )}
       </div>
-      <ListeGetir liste={liste} geldi={listeGeldi} formUrlVar={formUrlVar} />
-    </div>
-  )
-}
-
-function ListeGetir({ liste, geldi, formUrlVar }: { liste: ProjeListesi | null; geldi: () => void; formUrlVar: boolean }) {
-  const [durum, setDurum] = useState<FormDurumu | null>(null)
-  const [hata, setHata] = useState('')
-  const suruyor = !!durum && !['bos', 'bitti', 'hata'].includes(durum.asama)
-  useEffect(() => {
-    if (!suruyor) return
-    const z = setInterval(() => {
-      api.formDurum().then((d) => {
-        setDurum(d)
-        if (d.asama === 'bitti') geldi()
-      }).catch((h: Error) => { setHata(h.message); setDurum(null) })
-    }, 700)
-    return () => clearInterval(z)
-  }, [suruyor])
-
-  if (!formUrlVar) return null
-  const basla = () => {
-    setHata('')
-    api.formProjeler().then(setDurum).catch((h: Error) => setHata(h.message))
-  }
-  return (
-    <div className="liste-getir">
-      {suruyor ? (
-        <p role="status">{durum.mesaj} <button type="button" className="baglanti" onClick={() => void api.formKapat().then(() => setDurum(null))}>Vazgeç</button></p>
-      ) : (
-        <p>
-          {liste?.projeler.length ? `Sitedeki ${liste.projeler.length} proje kayıtlı (${trTarih(liste.zaman.slice(0, 10))}).` : 'Sitedeki projeler henüz alınmadı.'}{' '}
-          <button type="button" className="baglanti" onClick={basla}>{liste?.projeler.length ? 'Listeyi yenile' : 'Projeleri siteden getir'}</button>
-        </p>
-      )}
-      {(hata || durum?.asama === 'hata') && <p className="uyari kirmizi" role="alert">{hata || durum?.mesaj}</p>}
     </div>
   )
 }

@@ -132,9 +132,6 @@ export function App() {
                 deger={t.proje}
                 degis={(proje) => yaz({ proje })}
                 secenekler={projeSecenekleri}
-                liste={projeListesi}
-                listeGeldi={() => void api.projeler().then(setProjeListesi).catch((h: Error) => setHata(h.message))}
-                formUrlVar={durum?.formUrlVar ?? false}
               />
             </div>
             {girdi.projeler.length > 1 && <p className="ipucu">Formdaki listede ilk proje seçilir: {girdi.projeler[0]}</p>}
@@ -171,9 +168,9 @@ export function App() {
           hafiza={hafiza}
           hafizaYaz={hafizaYaz}
           basladi={basladi}
+          gercekBasladi={() => gecmisIsi(api.gecmis())}
           gercekBitti={() => {
             yaz({ bitti: bugun() })
-            gecmisIsi(api.gecmis())
             void api.projeler().then(setProjeListesi).catch(() => {})
           }}
           sifirla={() => uygula(gecmis[0] ? sablondan(gecmis[0]) : { ...BOS, km: hafiza?.km ?? '', tuketim: hafiza?.tuketim ?? '' })}

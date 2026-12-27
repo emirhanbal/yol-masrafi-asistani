@@ -44,7 +44,6 @@ export const api = {
   gorselSil: (id: string) => iste(`/gorsel/${id}`, { method: 'DELETE' }),
   oku: (p: { gorselId: string; tur: KalemTuru; yil: number; ay: number; gunler: string[] }) => gonder<Okuma>('/oku', p),
   formBaslat: (girdi: MasrafGirdisi, gorselId: string | null, hedef: 'gercek' | 'sahte') => gonder<FormDurumu>('/form/baslat', { girdi, gorselId, hedef }),
-  formProjeler: () => gonder<FormDurumu>('/form/projeler', {}),
   formDurum: () => iste<FormDurumu>('/form/durum'),
   formProje: (secim: string | null) => gonder<FormDurumu>('/form/proje', { secim }),
   formKapat: () => gonder<FormDurumu>('/form/kapat', {}),

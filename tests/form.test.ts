@@ -36,8 +36,8 @@ const bekle = async (kosul: () => boolean | Promise<boolean>) => {
   throw new Error('Beklenen durum oluşmadı')
 }
 
-async function calistir(url: string, proje: string, projeSecimi?: string) {
-  const f = new FormDoldurucu()
+async function calistir(url: string, proje: string, projeSecimi?: string, projelerGeldi?: (l: string[]) => void) {
+  const f = new FormDoldurucu(projelerGeldi)
   const is = f.baslat({ url, veri: veri(proje), gorselYolu: gorsel, sahte: true, gorunmez: true })
   await bekle(() => f.durum.asama === 'giris-bekliyor')
   // Girişi "kullanıcı" yapar; otomasyon giriş düğmesine basmaz.
@@ -90,16 +90,13 @@ describe.concurrent('form doldurucu', () => {
     expect(d.alanlar.filter((a) => a.durum === 'bulunamadi')).toEqual([])
     expect(sayfa).toMatchObject({ grup: 'Ulaşım', tip: 'Aylık yol masrafı', proje: 'Sahil Yolu', para: 'TL', yasak: 0 })
   })
-  it('yalnızca proje listesini okur, formu doldurmaz', async () => {
-    let gelen: string[] = []
-    const f = new FormDoldurucu((l) => (gelen = l))
-    const is = f.baslat({ url: `${taban}?varyant=zor#/masraf`, veri: null, gorselYolu: null, sahte: true, gorunmez: true })
-    await bekle(() => f.durum.asama === 'giris-bekliyor')
-    await f.sayfa!.click('#giris button')
-    expect(await is).toMatchObject({ asama: 'bitti', alanlar: [], mesaj: '76 proje alındı' })
-    expect(gelen).toHaveLength(76)
-    expect(gelen).toContain('Sahil Yolu')
-    expect(f.sayfa).toBeNull()
+  it('yalnızca menü bağlantısıyla geçilen sitede de masraf sayfasını kendisi açar', async () => {
+    let liste: string[] = []
+    const { d, sayfa } = await calistir(`${taban}?varyant=menu#/masraf`, 'Sahil Yolu', undefined, (l) => (liste = l))
+    expect(d, d.mesaj).toMatchObject({ asama: 'bitti' })
+    expect(sayfa).toMatchObject({ tip: 'Aylık yol masrafı', proje: 'Sahil Yolu', yasak: 0 })
+    // Proje listesi doldururken sessizce öğrenilir; parça parça yüklense de tamdır.
+    expect(liste).toHaveLength(76)
   })
   it('proje listede yoksa kullanıcıya sorar', async () => {
     const { d, sayfa } = await calistir(taban, 'Olmayan', 'Onay Merkezi')

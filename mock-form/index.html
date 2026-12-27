@@ -29,7 +29,7 @@
     <p><label for="s">Şifre</label><input id="s" type="password" autocomplete="off" value="demo"></p>
     <button type="submit">Giriş yap</button>
   </form>
-  <section id="anasayfa" class="kutu" hidden><h2>Ana sayfa</h2><p>Hoş geldin.</p></section>
+  <section id="anasayfa" class="kutu" hidden><h2>Ana sayfa</h2><p>Hoş geldin.</p><p><input id="ara" name="employeeCode" value="demo"></p><nav hidden><a id="menu" href="#/masraf">Masraf Talepleri</a></nav></section>
   <section id="sayfa" class="kutu" hidden>
     <div role="tablist"><button role="tab" aria-selected="true" id="t1" type="button">Özet</button><button role="tab" aria-selected="false" id="t2" type="button">Masraf Talepleri</button></div>
     <div id="ozet"><p>Hoş geldin. Taleplerin için sekmeye geç.</p></div>
@@ -66,7 +66,10 @@
   const varyant = new URLSearchParams(location.search).get('varyant')
   const ozelHepsi = varyant === 'ozel'
   // "zor": girişten sonra ana sayfaya düşer, ilk dönüşü geri çevirir, seçili masraf tipini bir kez siler, uzun listeyi parça parça yükler.
-  const zor = varyant === 'zor'
+  // "menu": ayrıca adres elle değişince ana sayfaya döner, yalnızca (kapalı) menüdeki bağlantı çalışır.
+  const zor = varyant === 'zor' || varyant === 'menu'
+  let menuden = false
+  $('#menu').onclick = () => { menuden = true }
   const veri = {
     grup: ['Konaklama', 'Ulaşım', 'Yemek'],
     tip: { Ulaşım: ['Aylık yol masrafı', 'Taksi', 'Uçak'], Konaklama: ['Otel'], Yemek: ['Öğle yemeği'] },
@@ -115,8 +118,9 @@
   const yonlendir = () => {
     if (!girisZamani) return
     const masraf = location.hash === '#/masraf'
-    if (masraf && Date.now() - girisZamani < 2500) { location.hash = '#/home'; return }
+    if (masraf && (varyant === 'menu' ? !menuden : Date.now() - girisZamani < 2500)) { location.hash = '#/home'; return }
     $('#anasayfa').hidden = masraf; $('#sayfa').hidden = !masraf
+    if (!masraf) $('#ara').focus()
   }
   if (zor) { window.onhashchange = yonlendir; $('#talepEkle').innerHTML = '<i>add</i>Talep Ekle' }
   $('#giris').onsubmit = (e) => {

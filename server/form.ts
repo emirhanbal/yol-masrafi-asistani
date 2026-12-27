@@ -16,8 +16,7 @@ export type FormDurumu = {
   sahte: boolean
   sureMs: number
 }
-/** veri null ise form doldurulmaz, yalnızca proje listesi okunur. */
-export type FormGirdisi = { url: string; veri: FormVerisi | null; gorselYolu: string | null; sahte: boolean; gorunmez?: boolean }
+export type FormGirdisi = { url: string; veri: FormVerisi; gorselYolu: string | null; sahte: boolean; gorunmez?: boolean }
 
 /** Baştaki "+" ya da simge yazısı ("add") atılmış düğme adı. Simge yalnızca "Talep Ekle"nin önündeyse atılır. */
 const dugmeAdi = (metin: string) => sade(metin).replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(add\w*|plus)\s*(?=talep ekle$)/, '')
@@ -132,20 +131,6 @@ const acikListeyiOku = async (kare: Frame): Promise<string[]> =>
   }, SECENEK)).filter(gercekSecenek)
 
 const acikSecenekVar = (kare: Frame) => kare.evaluate((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length), SECENEK)
-
-/** Seçim yapmadan listenin tamamını okur. */
-async function secenekleriOku(kare: Frame, el: ElementHandle<Element>): Promise<string[]> {
-  const yerel = await el.evaluate((e) => e.tagName === 'SELECT')
-  if (!yerel) await guvenliTikla(el, true)
-  for (let i = 0; i < 40; i++) {
-    const l = yerel
-      ? (await el.evaluate((e) => [...(e as HTMLSelectElement).options].filter((o) => !o.disabled && o.value).map((o) => o.text.trim()))).filter(gercekSecenek)
-      : (await acikSecenekVar(kare)) ? await acikListeyiOku(kare) : []
-    if (l.length) return l
-    await kare.waitForTimeout(250)
-  }
-  return []
-}
 
 /** Alanda şu an görünen değer. Liste açıkken okunmaz; açık listedeki seçenek seçilmiş sanılmasın. */
 async function secimDuruyor(kare: Frame, etiketler: string[], secilen: string, beklemeMs = 2000): Promise<boolean> {
@@ -294,6 +279,8 @@ export class FormDoldurucu {
   #projeSecildi: ((s: string | null) => void) | null = null
   /** Kapatılıp yeniden başlatılan bir çalışmanın eskisi durumu ezmesin. */
   #sira = 0
+  /** Girişten masraf sayfasına geçiş adımları (adres yazılmaz); takılırsa nedeni izden anlaşılır. */
+  #gecis: string[] = []
 
   #ilerle(asama: FormDurumu['asama'], mesaj: string) {
     this.durum = { ...this.durum, asama, mesaj }
@@ -328,6 +315,7 @@ export class FormDoldurucu {
     this.durum = { asama: 'aciliyor', mesaj: 'Tarayıcı açılıyor', alanlar: [], projeSecenekleri: [], sahte: g.sahte, sureMs: 0 }
     const bas = performance.now()
     let dolumBas = bas
+    this.#gecis = []
     try {
       await this.#tarayiciyiKapat()
       this.#tarayici = await tarayiciAc(!!g.gorunmez)
@@ -336,16 +324,6 @@ export class FormDoldurucu {
       await this.sayfa.goto(g.url, { waitUntil: 'domcontentloaded', timeout: 45_000 })
       this.#ilerle('giris-bekliyor', 'Açılan tarayıcıda giriş yap. Gerisini ben sürdüreceğim.')
       const kare = await this.#formaGit(g.url, () => (dolumBas = performance.now()))
-      if (!g.veri) {
-        this.#ilerle('ilerliyor', 'Proje listesi okunuyor')
-        const el = await alan(kare, PROJE)
-        const l = el ? await secenekleriOku(kare, el) : []
-        if (!l.length) throw new Error('Proje listesi okunamadı')
-        this.#projelerGeldi(l, g.sahte)
-        await this.#tarayiciyiKapat()
-        this.#ilerle('bitti', `${l.length} proje alındı`)
-        return this.durum
-      }
       this.#ilerle('ilerliyor', 'Alanlar dolduruluyor')
       await this.#doldur(kare, g, g.veri)
       const eksik = this.durum.alanlar.filter((a) => a.durum === 'bulunamadi').length
@@ -362,7 +340,7 @@ export class FormDoldurucu {
         sureMs: this.durum.sureMs,
         basarili: this.durum.asama === 'bitti',
         sahte: g.sahte,
-        islem: g.veri ? 'doldur' : 'proje-listesi',
+        gecis: this.#gecis,
         adimlar: this.durum.alanlar.map(({ alan, durum, not, yapi }) => ({ alan, durum, not, yapi })),
       })
     }
@@ -379,6 +357,7 @@ export class FormDoldurucu {
     let adres = ''
     let adresZamani = 0
     let basildi = 0
+    const not = (s: string) => { if (this.#gecis.at(-1) !== s && this.#gecis.length < 40) this.#gecis.push(s) }
     while (Date.now() < son) {
       const sayfa = this.sayfa
       if (!sayfa || sayfa.isClosed()) throw new Error('Tarayıcı kapatıldı')
@@ -387,10 +366,14 @@ export class FormDoldurucu {
         const sifreVar = (await Promise.all(sayfa.frames().map((f) => f.locator('input[type=password]').first().isVisible().catch(() => false)))).some(Boolean)
         if (sifreVar) {
           girisGoruldu = true
+          not('sifre-ekrani')
+          // Yanlış şifre gibi durumlarda deneme hakkı giriş bitmeden tükenmesin.
+          donus = 0
         } else {
           for (const f of sayfa.frames()) {
             if (await alan(f, ['DocumentNumber', 'Document Number'])) {
               if (!basildi) girisBitti()
+              not('form-acik')
               return f
             }
           }
@@ -398,16 +381,19 @@ export class FormDoldurucu {
           if (simdi !== adres) [adres, adresZamani] = [simdi, Date.now()]
           if (!basildi && donus < DONUS_SINIRI && !yerinde(simdi, url)) {
             // Giriş sonrası ana sayfaya düşüldü. Site oturumu kurarken bizi geri atabilir; bu yüzden birkaç kez denenir.
-            if (Date.now() - adresZamani > 1500 && Date.now() - sonDonus > 4000 && (await this.#gecilebilir(sayfa, url))) {
-              donus++
-              if (girisGoruldu) girisBitti()
-              this.#ilerle('ilerliyor', 'Masraf sayfasına geçiliyor')
-              await sayfa.goto(url, { waitUntil: 'domcontentloaded' })
-              if (donus > 3) await sayfa.reload({ waitUntil: 'domcontentloaded' })
-              sonDonus = Date.now()
-              if (donus === DONUS_SINIRI) this.#ilerle('ilerliyor', 'Masraf sayfasını açamadım. Sen aç, gerisini sürdüreceğim.')
+            if (Date.now() - adresZamani > 1000 && Date.now() - sonDonus > 2500) {
+              const engel = await this.#gecisEngeli(sayfa, url)
+              if (engel) not(`engel:${engel}`)
+              else {
+                sonDonus = Date.now()
+                if (girisGoruldu) girisBitti()
+                this.#ilerle('ilerliyor', 'Masraf sayfasına geçiliyor')
+                not(await this.#masrafSayfasinaGec(sayfa, url, donus++).catch((h: Error) => `olmadi:${h.name}`))
+                if (donus === DONUS_SINIRI) this.#ilerle('ilerliyor', 'Masraf sayfasını açamadım. Sen aç, gerisini sürdüreceğim.')
+              }
             }
           } else if (Date.now() - basildi > 8000) {
+            if (yerinde(simdi, url)) not('masraf-sayfasi')
             for (const f of sayfa.frames()) {
               const ekle = await metniGorunen(f, 'Talep Ekle')
               const sekme = Date.now() - sekmeZamani > 4000 ? await metniGorunen(f, 'Masraf Talepleri') : null
@@ -443,15 +429,48 @@ export class FormDoldurucu {
     throw new Error('Form 10 dakika içinde açılmadı')
   }
 
-  /** Kullanıcı giriş yaparken ya da kod yazarken sayfa değiştirilmez. */
-  async #gecilebilir(sayfa: Page, url: string): Promise<boolean> {
+  /** Sayfa değiştirmeye engel varsa adını döner. Giriş ya da kod ekranında kullanıcının işi bölünmez; ana sayfada engel aranmaz. */
+  async #gecisEngeli(sayfa: Page, url: string): Promise<string | null> {
     const u = new URL(sayfa.url())
-    if (u.origin !== new URL(url).origin || /login|sign-?in|giris|oauth|sso|otp|verify/i.test(u.pathname + u.hash)) return false
+    const yol = u.pathname + u.hash
+    if (u.origin !== new URL(url).origin) return 'baska-site'
+    if (/login|sign-?in|giris|oauth|sso|otp|verify/i.test(yol)) return 'giris-sayfasi'
+    if (/(home|dashboard|anasayfa|main|index)\/?$/i.test(yol.split('?')[0]!)) return null
     return sayfa.evaluate(() => {
       const a = document.activeElement
-      const kod = document.querySelector('input[autocomplete=one-time-code], input[name*=otp i], input[name*=code i]')
-      return !(a instanceof HTMLInputElement && a.value) && !kod?.getClientRects().length
+      const kod = document.querySelector('input[autocomplete=one-time-code], input[name*=otp i]')
+      if (kod?.getClientRects().length) return 'kod-alani'
+      return a instanceof HTMLInputElement && a.value && a.getClientRects().length ? 'yaziyor' : null
     })
+  }
+
+  /** Masraf sayfasına geçmenin yolları; biri tutmazsa sıradaki denenir. Kullanılan yolun adını döner. */
+  async #masrafSayfasinaGec(sayfa: Page, url: string, deneme: number): Promise<string> {
+    const yol = deneme % 4
+    if (yol === 0) {
+      // Kullanıcının yaptığı gibi menü bağlantısı; menü kapalıysa bağlantı görünmez ama yine çalışır.
+      const h = await sayfa.evaluateHandle((hedef) => [...document.querySelectorAll('a[href]')].find((a) => (a as HTMLAnchorElement).href.replace(/\/+$/, '') === hedef.replace(/\/+$/, '')) ?? null, url)
+      const bag = h.asElement() as ElementHandle<Element> | null
+      if (bag) {
+        if (await bag.isVisible()) await guvenliTikla(bag)
+        else if (tiklanabilir((await bag.textContent()) ?? '')) await bag.evaluate((e) => (e as HTMLElement).click())
+        return 'menu-baglantisi'
+      }
+    }
+    if (yol <= 1) {
+      await sayfa.evaluate((hedef) => { location.href = hedef }, url)
+      return 'adres'
+    }
+    if (yol === 2) {
+      const menu = await metniGorunen(sayfa.mainFrame(), 'Masraf Talepleri')
+      if (menu) {
+        await guvenliTikla(menu)
+        return 'menu-yazisi'
+      }
+    }
+    await sayfa.goto(url, { waitUntil: 'domcontentloaded' })
+    await sayfa.reload({ waitUntil: 'domcontentloaded' })
+    return 'yeniden-yukleme'
   }
 
   async #doldur(kare: Frame, g: FormGirdisi, v: FormVerisi) {
@@ -558,7 +577,7 @@ export class FormDoldurucu {
 }
 
 const PROJE = ['Proje', 'Proje Adı']
-const DONUS_SINIRI = 6
+const DONUS_SINIRI = 8
 
 
 /** Önce bilgisayardaki Chrome, sonra Edge, en son Playwright'ın kendi tarayıcısı. */

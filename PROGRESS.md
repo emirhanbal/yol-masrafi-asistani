@@ -57,3 +57,9 @@
 - İstek üzerine proje önerileri ve "Geçmiş taleplerim" şablonu eklendi. Geçen ayın litre fiyatı da geliyor, ama ekranda eski olduğu yazıyor.
 - Testler iki hata daha yakaladı: Escape bütün talep penceresini kapatabiliyordu; simgesi yazıya bitişik "addEkle" düğmesi güvenlik kapısından geçiyordu. İkisi de düzeltildi.
 - Commit öncesi tarama artık yerelde saklanan gerçek proje adlarını da arıyor.
+
+**Gerçek sitedeki ikinci deneme**
+- Bütün alanlar doldu ve son denetimden geçti; "Talep Ekle" kendiliğinden açıldı. Ama girişten sonra masraf sayfasını kullanıcı elle açtı.
+- Geçiş dört yolla yeniden yazıldı: menü bağlantısı, adres, menü yazısı, yeniden yükleme. Ana sayfada artık "kullanıcı yazıyor olabilir" engeli aranmıyor. Adımlar ize yazılıyor.
+- Ayrı "projeleri siteden getir" düğmesi kullanıcı isteğiyle kaldırıldı; liste form doldururken sessizce yenileniyor.
+- Talep artık form bitince değil, düğmeye basılınca geçmişe giriyor.

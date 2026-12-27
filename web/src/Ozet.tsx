@@ -15,6 +15,7 @@ type P = {
   hafizaYaz: (d: Partial<Hafiza>) => void
   basladi: RefObject<number>
   sifirla: () => void
+  gercekBasladi: () => void
   gercekBitti: () => void
 }
 
@@ -34,7 +35,7 @@ function Kopyala({ metin, ad }: { metin: string; ad: string }) {
   )
 }
 
-export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, hafizaYaz, basladi, sifirla, gercekBitti }: P) {
+export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, hafizaYaz, basladi, sifirla, gercekBasladi, gercekBitti }: P) {
   const [form, setForm] = useState<FormDurumu | null>(null)
   const [hata, setHata] = useState('')
   const v = formVerisi(girdi)
@@ -60,6 +61,7 @@ export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, haf
       // Yalnızca gerçek talepteki proje adları hafızaya yazılır.
       if (hedef === 'gercek') hafizaYaz({ sonProjeler: girdi.projeler })
       setForm(await api.formBaslat(girdi, gorselId, hedef))
+      if (hedef === 'gercek') gercekBasladi()
     } catch (h) {
       setHata((h as Error).message)
     }

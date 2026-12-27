@@ -90,8 +90,6 @@ input::placeholder { color: #64788b; }
 .oneriler li { padding: 9px 10px; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
 .oneriler li:hover { background: #eef3fd; }
 .oneriler li[aria-selected=true] { background: var(--devlet); color: #fff; }
-.liste-getir { font-weight: 400; color: var(--soluk); }
-.liste-getir p { margin: 0; }
 .satir:has(.oneri-kutu) { align-items: start; }
 .satir:has(.oneri-kutu) .ay-secici { margin-top: 26px; }
 

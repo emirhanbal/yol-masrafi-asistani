@@ -125,16 +125,9 @@ export function uygulamaKur(secenek: { cagri?: ModelCagrisi; gorunmezForm?: bool
       gorselYolu: p.gorselId ? gorselYolu(p.gorselId) : null,
       sahte: p.hedef === 'sahte',
       gorunmez: !!secenek.gorunmezForm,
-    }).then((d) => {
-      if (p.hedef === 'gercek' && d.asama === 'bitti') gecmiseEkle(p.girdi)
-    }).catch((h: Error) => console.error('Geçmişe yazılamadı:', h.message))
-    s.json(form.durum)
-  })
-  // Formu doldurmaz; yalnızca proje listesini okuyup tarayıcıyı kapatır.
-  app.post('/api/form/projeler', (_q, s) => {
-    if (form.mesgul) throw new Error('Form zaten dolduruluyor')
-    if (!ayar.formUrl) throw new Error('.env dosyasında FORM_URL tanımlı değil')
-    void form.baslat({ url: ayar.formUrl, veri: null, gorselYolu: null, sahte: false, gorunmez: !!secenek.gorunmezForm })
+    })
+    // Talep, düğmeye basılınca geçmişe girer; form yarıda kalsa da şablon kaybolmaz.
+    if (p.hedef === 'gercek') gecmiseEkle(p.girdi)
     s.json(form.durum)
   })
   app.get('/api/form/durum', (_q, s) => void s.json(form.durum))
