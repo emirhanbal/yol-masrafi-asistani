@@ -1,0 +1,52 @@
+# PROGRESS
+
+## Plan (onaylandı, 27.12.2026)
+
+### Bileşenler
+1. Arayüz: React + Vite (takvim, harita, yakıt paneli, görsel yükleme, özet)
+2. Yerel sunucu: Node + TypeScript (hesaplama, yakıt fiyatı, hafıza, loglar)
+3. Yapay zekâ: fiş/HGS okuma agent'ı (Gemini API, tool kullanımı)
+4. Form doldurucu: Playwright (görünür tarayıcı)
+5. Değerlendirme: örnek görsellerle puanlayan harness
+
+### Veri ve servisler
+- Harita: Leaflet + OpenStreetMap; adres arama Nominatim, rota OSRM (kullanım kurallarına uy)
+- Yakıt: Petrol Ofisi arşivi; alınamazsa kaynak linki ve elle giriş
+- Tatiller: yıl bazlı yerel dosya, resmi kaynaktan doğrulanır
+- Hafıza: yerel JSON (km, tüketim, proje adları)
+
+### Kurs konuları
+- Context: system prompt, context engineering (işaretli günleri modele vermek), hafıza
+- Action: tool'lar, agent
+- Control (derin konu): evaluation harness, observability (trace logları), hook (commit öncesi gizli bilgi taraması)
+
+### Sıra
+- [x] 1. Hesaplama ve takvim + testler
+- [x] 2. Arayüz
+- [x] 3. Harita ve yakıt fiyatı
+- [x] 4. Fiş okuma + evaluation
+- [ ] 5. Sahte form ve Playwright (tamam), sonra gerçek site (kullanıcının girişiyle denenecek)
+- [ ] 6. README (tamam), video demo (tamam), teslim
+
+## Günlük
+
+### 27.12.2026
+**Yapılanlar**
+- Node.js, Git, GitHub CLI ve FFmpeg kuruldu; kütüphanelerin güncel belgeleri okundu.
+- Hesaplama, takvim, sunucu, agent, form doldurucu, arayüz, uydurma belgeler, testler ve video hattı yazıldı.
+
+**Kararlar**
+- Gemini için eski `generateContent` yerine Google'ın önerdiği Interactions API kullanıldı. `store: false` ile konuşma Google tarafında saklanmıyor; adımlar her turda yeniden gönderiliyor.
+- Toplamayı model değil tool yapıyor. HGS'de tutar kalemlerin toplamını tutmazsa sonuç modele geri dönüyor.
+- Ofis günleri değişince okunmuş HGS dökümünün onayı düşüyor, çünkü toplam o günlere bağlı.
+- Petrol Ofisi'nin ay sonundaki eksik günlerinde önceki günün fiyatı geçerli sayılıyor ve tabloda belirtiliyor.
+- Dönüş rotası gidişin kopyası değil, ayrı hesaplanıyor (denemede 17,3 km gidiş, 17,1 km dönüş).
+- Form doldurucu Enter'a basmıyor ve bütün tıklamalar tek güvenlik kapısından geçiyor.
+- Tatiller Diyanet'in yıllık resmi tatil listelerinden alındı (2025-2028).
+
+**Ters gidenler**
+- Güvenlik kapısı "+ Talep Ekle" yazısındaki artı işareti yüzünden izinli düğmeyi de engelledi; baştaki artı yok sayılıyor.
+- Form durum paneli hiç açılmıyordu: sunucu ilk yanıtta "boş" dönüyordu. Birim testleri görmedi, video çekimi yakaladı. Düzeltildi ve uç nokta testi eklendi.
+- Telefonda sayfa 111 piksel taşıyordu; ızgara sütunları düzeltildi.
+- `gemini-3.8-flash` ölçüm sırasında 30 saniyede bile yanıt vermedi. Varsayılan model `gemini-3.5-flash-lite` oldu, isteklere 40 saniye sınırı ve yedek modele geçiş eklendi.
+- İlk değerlendirmede taban 8/16 çıktı, ama istemi HGS'nin toplanacağını söylemiyordu; karşılaştırma haksızdı. Tabana agent ile aynı kurallar verildi: 15/16. Agent iki koşuda da 16/16.

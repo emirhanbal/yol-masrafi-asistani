@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# Kişisel veri: hafıza, yüklenen fişler, izler, önbellek
+data/
+
+# Kurs belgesi ve yerel ayarlar
+PROJE-TR.pdf
+.claude/
+*.log
+
+# Video ara dosyaları
+video/index.html
+video/assets/
+video/node_modules/
+video/renders/
+video/.hyperframes/

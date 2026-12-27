@@ -1,0 +1,4 @@
+#!/bin/sh
+# Gizli bilgi taraması; bulgu varsa commit durur.
+PATH="$PATH:/c/Program Files/nodejs"
+exec node scripts/gizli-tara.mjs

@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:05,000
+Her ay aynı iş: günleri yaz, yakıtı hesapla, fişleri topla, formu doldur.
+
+2
+00:00:05,000 --> 00:00:11,000
+Tek dokunuşla bütün çarşambalar. Hafta sonu ve resmi tatiller atlanır.
+
+3
+00:00:11,000 --> 00:00:18,000
+Kilometreyi yaz ya da haritadan seç. Dönüş rotası ayrıca hesaplanır.
+
+4
+00:00:18,000 --> 00:00:25,000
+O ayın günlük fiyatları gelir: en ucuz, ortalama ya da en pahalı.
+
+5
+00:00:25,000 --> 00:00:36,000
+Yapay zekâ tutarı okur, sen onaylarsın. Onaysız tutar toplama girmez.
+
+6
+00:00:36,000 --> 00:00:48,000
+Girişi sen yaparsın. Form dolar ve durur; Ekle düğmesine yalnızca sen basarsın.
+
+7
+00:00:48,000 --> 00:00:54,000
+Uydurma belgelerde kuruşu kuruşuna doğru tutar: tek istekle 15/16, agent ile 16/16.
+
+8
+00:00:54,000 --> 00:00:59,000
+Demo uydurma verilerle ve sahte formla hazırlandı.

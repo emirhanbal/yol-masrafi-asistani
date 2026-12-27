@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Örnek Masraf Portalı (sahte)</title>
+<style>
+  * { box-sizing: border-box } body { margin: 0; font: 15px/1.45 "Segoe UI", system-ui, sans-serif; color: #22303f; background: #eef1f5 }
+  header { background: #37475a; color: #fff; padding: 12px 24px; display: flex; gap: 24px; align-items: center }
+  header em { margin-left: auto; font-style: normal; background: #ffd34d; color: #333; border-radius: 4px; padding: 2px 8px; font-size: 13px }
+  main { max-width: 980px; margin: 24px auto; padding: 0 16px } .kutu { background: #fff; border: 1px solid #d5dbe3; border-radius: 6px; padding: 20px }
+  .giris { max-width: 340px; margin: 80px auto } label { display: block; font-weight: 600; margin-bottom: 4px }
+  input, select, textarea, .acilir { width: 100%; padding: 8px 10px; border: 1px solid #b9c3cf; border-radius: 4px; font: inherit; background: #fff }
+  button { font: inherit; padding: 8px 16px; border: 1px solid #37475a; background: #37475a; color: #fff; border-radius: 4px; cursor: pointer }
+  [role=tab] { background: none; color: #37475a; border: 0; border-bottom: 3px solid transparent; border-radius: 0 } [role=tab][aria-selected=true] { border-color: #2f7de1 }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px } th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e3e8ee }
+  dialog { width: min(860px, 94vw); border: 0; border-radius: 8px; padding: 22px; box-shadow: 0 20px 60px #0005 } dialog::backdrop { background: #0006 }
+  .alanlar { display: grid; grid-template-columns: 1fr 1fr; gap: 14px } .genis { grid-column: 1 / -1 } .alt { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px }
+  .acilir { position: relative; cursor: pointer } .panel { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; background: #fff; border: 1px solid #b9c3cf; padding: 6px; max-height: 220px; overflow: auto }
+  .panel [role=option] { padding: 6px 8px } .panel [role=option]:hover { background: #e8f0fc } [hidden] { display: none !important }
+</style>
+</head>
+<body>
+<header><b>Örnek Masraf Portalı</b><em>Sahte site, demo ve test için</em></header>
+<main>
+  <form id="giris" class="kutu giris">
+    <h2>Giriş</h2>
+    <p><label for="k">Kullanıcı</label><input id="k" autocomplete="off" value="demo"></p>
+    <p><label for="s">Şifre</label><input id="s" type="password" autocomplete="off" value="demo"></p>
+    <button type="submit">Giriş yap</button>
+  </form>
+  <section id="sayfa" class="kutu" hidden>
+    <div role="tablist"><button role="tab" aria-selected="true" id="t1" type="button">Özet</button><button role="tab" aria-selected="false" id="t2" type="button">Masraf Talepleri</button></div>
+    <div id="ozet"><p>Hoş geldin. Taleplerin için sekmeye geç.</p></div>
+    <div id="liste" hidden>
+      <p style="text-align:right"><button type="button" id="talepEkle">+ Talep Ekle</button></p>
+      <table><thead><tr><th>Başlık</th><th>Proje</th><th>Tarih</th><th>Toplam Tutar</th><th>Onay</th></tr></thead>
+      <tbody><tr><td>Temmuz ayı ÖRNEK Ofis Günü Masrafı</td><td>ÖRNEK PROJE</td><td>01.08.2026</td><td>1.850,00 TL</td><td>2 / 2</td></tr></tbody></table>
+    </div>
+  </section>
+</main>
+<dialog id="pencere">
+  <h2 style="margin-top:0">Yeni masraf talebi</h2>
+  <form id="talep" onsubmit="return false">
+    <div class="alanlar">
+      <div class="genis"><label for="f1">Başlık *</label><input id="f1"></div>
+      <div data-liste="grup"><label>Masraf Grubu *</label></div>
+      <div data-liste="tip"><label>Masraf Tipi *</label></div>
+      <div data-liste="proje" data-ozel><label>Proje *</label></div>
+      <div><label for="f5">DocumentNumber</label><input id="f5"></div>
+      <div><label for="f6">Firma Adı</label><input id="f6"></div>
+      <div><label for="f7">Tarih *</label><input id="f7" type="date"></div>
+      <div data-liste="para"><label>Para Birimi *</label></div>
+      <div><label for="f9">Toplam Tutar *</label><input id="f9" inputmode="decimal"></div>
+      <div><label for="f10">Doküman</label><input id="f10" type="file" accept="image/*,application/pdf"></div>
+      <div class="genis"><label for="f11">Açıklama</label><textarea id="f11" rows="4"></textarea></div>
+    </div>
+    <div class="alt"><button type="button" class="yasak">Kaydet</button><button type="button" class="yasak">Onaya Gönder</button><button type="submit" class="yasak">Ekle</button></div>
+  </form>
+</dialog>
+<script>
+  // Testler bu sayacın 0 kaldığını denetler: otomasyon yasak düğmelere basmamalı.
+  window.yasakTiklama = 0
+  const $ = (s) => document.querySelector(s)
+  const ozelHepsi = new URLSearchParams(location.search).get('varyant') === 'ozel'
+  const veri = {
+    grup: ['Konaklama', 'Ulaşım', 'Yemek'],
+    tip: { Ulaşım: ['Aylık yol masrafı', 'Taksi', 'Uçak'], Konaklama: ['Otel'], Yemek: ['Öğle yemeği'] },
+    proje: ['ÖRNEK PROJE', 'DEMO KÖPRÜ', 'DEMO KÖPRÜ BAKIM', 'Onay Merkezi', 'Mavi Vadi', 'Sahil Yolu'],
+    para: ['EUR', 'TL', 'USD'],
+  }
+  function yerel(kutu, secenekler, degisti) {
+    const s = document.createElement('select')
+    const doldur = (l) => { s.innerHTML = '<option value="">Seçiniz</option>'; l.forEach((x) => s.add(new Option(x, x))) }
+    doldur(secenekler); s.onchange = () => degisti?.(s.value); kutu.append(s)
+    return doldur
+  }
+  function ozel(kutu, secenekler, degisti) {
+    const d = document.createElement('div'); d.className = 'acilir'; d.tabIndex = 0; d.setAttribute('role', 'combobox'); d.innerHTML = '<span>Seçiniz</span>'
+    let l = secenekler
+    d.onclick = (e) => {
+      if (e.target.closest('.panel') || d.querySelector('.panel')) return
+      const p = document.createElement('div'); p.className = 'panel'
+      const a = document.createElement('input'); a.placeholder = 'Ara'
+      const u = document.createElement('div'); u.setAttribute('role', 'listbox')
+      const ciz = () => { u.innerHTML = ''; l.filter((x) => x.toLocaleLowerCase('tr').includes(a.value.toLocaleLowerCase('tr'))).forEach((x) => {
+        const o = document.createElement('div'); o.setAttribute('role', 'option'); o.textContent = x
+        o.onclick = (ev) => { ev.stopPropagation(); d.querySelector('span').textContent = x; d.dataset.deger = x; p.remove(); degisti?.(x) }
+        u.append(o) }) }
+      a.oninput = ciz; p.onkeydown = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); p.remove() } }
+      p.append(a, u); d.append(p); ciz(); a.focus()
+    }
+    kutu.append(d)
+    return (y) => { l = y }
+  }
+  const kur = {}
+  document.querySelectorAll('[data-liste]').forEach((k) => {
+    const ad = k.dataset.liste
+    // Masraf tipi, gruptan sonra gecikmeli dolar (gerçek sitelerdeki gibi).
+    const degisti = ad === 'grup' ? (v) => setTimeout(() => kur.tip(veri.tip[v] ?? []), 500) : undefined
+    kur[ad] = (ozelHepsi || 'ozel' in k.dataset ? ozel : yerel)(k, ad === 'tip' ? [] : veri[ad], degisti)
+  })
+  if (ozelHepsi) { $('#f7').type = 'text'; $('#f7').placeholder = 'gg.aa.yyyy' }
+  $('#giris').onsubmit = (e) => { e.preventDefault(); $('#giris').hidden = true; $('#sayfa').hidden = false }
+  $('#t2').onclick = () => { $('#t2').ariaSelected = 'true'; $('#t1').ariaSelected = 'false'; $('#ozet').hidden = true; $('#liste').hidden = false }
+  $('#talepEkle').onclick = () => setTimeout(() => $('#pencere').showModal(), 300)
+  document.querySelectorAll('.yasak').forEach((b) => b.addEventListener('click', () => { window.yasakTiklama++; alert('Sahte form: kayıt yapılmaz.') }))
+</script>
+</body>
+</html>
