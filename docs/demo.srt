@@ -27,9 +27,17 @@ Girişi sen yaparsın. Form dolar ve durur; Ekle düğmesine yalnızca sen basar
 Son talebin şablon olur: proje, km ve günler hazır gelir, sen yalnızca kontrol edersin.
 
 8
-00:00:58,000 --> 00:01:04,000
-Uydurma belgelerde kuruşu kuruşuna doğru tutar: tek istekle 15/16, agent ile 16/16.
+00:00:58,000 --> 00:01:07,000
+Ayın son iş günü masaüstü bildirimi gelir. Uygulama kapalıyken de çalışır.
 
 9
-00:01:04,000 --> 00:01:09,000
+00:01:07,000 --> 00:01:13,000
+Gerçek sitede 5 denemenin ortancası: 2 dk 1 sn, giriş dahil.
+
+10
+00:01:13,000 --> 00:01:19,000
+Uydurma belgelerde kuruşu kuruşuna doğru tutar: tek istekle 15/16, agent ile 16/16.
+
+11
+00:01:19,000 --> 00:01:24,000
 Demo uydurma verilerle ve sahte formla hazırlandı.

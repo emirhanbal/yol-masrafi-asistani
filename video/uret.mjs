@@ -22,7 +22,7 @@ const S = [
   { ad: 'fis', sure: 11, no: 4, baslik: 'HGS ve otopark', yazi: yapayZeka ? 'Yapay zekâ tutarı okur, sen onaylarsın. Onaysız tutar toplama girmez.' : 'Fişi ekle, tutarı yaz, onayla. Onaysız tutar toplama girmez.' },
   { ad: 'form', sure: 12, no: 5, baslik: 'Form', yazi: 'Girişi sen yaparsın. Form dolar ve durur; Ekle düğmesine yalnızca sen basarsın.' },
   { ad: 'gecmis', sure: 7, no: 6, baslik: 'Sonraki ay', yazi: 'Son talebin şablon olur: proje, km ve günler hazır gelir, sen yalnızca kontrol edersin.' },
-  { ad: 'hatirlatma', sure: 8, no: 7, baslik: 'Hatırlatma', yazi: 'Ayın son iş günü masaüstü bildirimi gelir. Uygulama kapalıyken de çalışır.' },
+  { ad: 'hatirlatma', sure: 9, no: 7, baslik: 'Hatırlatma', yazi: 'Ayın son iş günü masaüstü bildirimi gelir. Uygulama kapalıyken de çalışır.' },
   { tur: 'sure', sure: 6, yazi: `Gerçek sitede ${sirali.length} denemenin ortancası: ${dkSn(ortanca)}, giriş dahil.` },
   ...(puan('agent')
     ? [{ tur: 'olcum', sure: 6, yazi: `Uydurma belgelerde kuruşu kuruşuna doğru tutar: tek istekle ${puan('tek')}, agent ile ${puan('agent')}.` }]
@@ -77,7 +77,7 @@ S.forEach((s, i) => {
     })
     if (s.ad === 'hatirlatma') {
       ic += `<div class="bildirim" id="${id}-b"><svg viewBox="0 0 64 30"><path d="M4 20c0-5 3-7 9-8l8-7c2-2 4-2 7-2h9c4 0 6 1 9 4l5 5c7 1 10 3 10 8v2H4z" fill="#ff5b45"/><circle cx="17" cy="23" r="6" fill="#111b26" stroke="#cfd8e0" stroke-width="2"/><circle cx="48" cy="23" r="6" fill="#111b26" stroke="#cfd8e0" stroke-width="2"/></svg><div><small>Yol Masrafı Asistanı</small><b>Masraf talebi zamanı</b><p>Ağustos 2026 yol masrafını girmeyi unutma.</p><span>Uygulamayı aç</span></div></div>`
-      tl.push(`tl.fromTo('#${id}-b',{x:900},{x:0,duration:.7,ease:'power3.out'},${s.bas + 4.6})`)
+      tl.push(`tl.fromTo('#${id}-b',{x:1100},{x:0,duration:.7,ease:'power3.out'},${s.bas + 5.5})`)
     }
   }
   html.push(`<section id="${id}" class="clip sahne ${s.tur ?? 'ekran'}" style="z-index:${i + 1}" data-start="${s.bas}" data-duration="${sure}" data-track-index="${i % 2}">${ic}<p class="altyazi"><span>${s.yazi}</span></p></section>`)
