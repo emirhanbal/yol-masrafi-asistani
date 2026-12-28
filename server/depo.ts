@@ -113,7 +113,7 @@ export async function onbellekli<T>(anahtar: string, omurMs: number | null, geti
 // --- İzler ---
 export type Iz = {
   zaman: string
-  tur: 'agent' | 'form' | 'yakit' | 'rota'
+  tur: 'agent' | 'form' | 'yakit' | 'rota' | 'hatirlatma'
   sureMs: number
   basarili: boolean
   adimlar?: unknown[]

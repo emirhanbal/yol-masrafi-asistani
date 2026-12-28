@@ -20,6 +20,7 @@ npm start
 |---|---|---|
 | `GEMINI_API_KEY` | Fiş ve HGS okuma ([Google AI Studio](https://aistudio.google.com/apikey)) | Tutarlar elle yazılır |
 | `FORM_URL` | Masraf sitesinin adresi | Yalnızca sahte form çalışır |
+| `FORM_GIRIS_URL` | Girişten sonra masraf sayfasına yönlendiren giriş bağlantısı (site sunuyorsa) | `FORM_URL` açılır |
 | `GIZLI_KELIMELER` | Commit'e girmemesi gereken sözcükler (ör. proje adları), virgülle | Bu denetim atlanır |
 
 Değişiklikten sonra uygulamayı yeniden başlat.
@@ -35,6 +36,7 @@ Değişiklikten sonra uygulamayı yeniden başlat.
 7. Masraf sitesini açar, girişi sen yaparsın, masraf sayfasına geçer, alanları doldurur ve durur. Site bir seçimi silerse fark edip yeniden seçer; olmazsa sana söyler.
 8. Proje adını yazarken sitedeki proje listesinden en uygun seçenekleri gösterir. Liste ilk form doldurmada öğrenilir, sonrakilerde yenilenir; ayrıca giriş gerekmez.
 9. "Geçmiş taleplerim": "Masraf formunu doldur"a basılan her talep saklanır, sonuncusu sonraki ay için hazır şablon olarak gelir. Günler aynı düzene göre işaretlenir; fişler taşınmaz. "Girilen bilgileri temizle" ekranı boşaltır, geçmişe dokunmaz.
+10. Ayın son iş günü 10:00'da masaüstü bildirimiyle hatırlatır; uygulama kapalıyken de çalışır. "Ayın son iş günü hatırlat" anahtarıyla açılır. O ayın talebi hazırlandıysa susar; bilgisayar o gün kapalıysa sonraki ayın ilk haftasında hatırlatır. Yalnızca Windows'ta çalışır ve proje klasörü taşınırsa kapatılıp yeniden açılmalıdır.
 
 ## Bileşenler
 
@@ -45,6 +47,7 @@ Değişiklikten sonra uygulamayı yeniden başlat.
 | Hesaplama | `shared/` | Saf TypeScript; arayüz ve sunucu aynı kodu kullanır, para tam sayı kuruştur |
 | Fiş okuma agent'ı | `server/agent.ts` | Gemini Interactions API (`@google/genai`): görsel okur, tool çağırır, ücretsiz kotası var |
 | Form doldurucu | `server/form.ts` | Playwright: görünür tarayıcı, girişi kullanıcı yapar |
+| Hatırlatma | `server/hatirlatma.ts` | Windows Görev Zamanlayıcı ve bildirimleri: uygulamanın arka planda açık kalması gerekmez |
 | Değerlendirme | `eval/` | 16 uydurma belge, tabanla karşılaştırmalı puan |
 
 ## Kurs konuları ve nerede kullanıldıkları
@@ -79,6 +82,8 @@ Taban, agent ile aynı kuralları ve bağlamı alır; yalnızca tool ve denetim 
 Belge belge sonuç: [eval/SONUC.md](eval/SONUC.md), ham veri: [eval/sonuc.json](eval/sonuc.json).
 <!-- /OLCUM -->
 
+Talep süresi: gerçek masraf sitesinde 5 denemede ortanca 2 dk 1 sn, en kısa 1 dk 39 sn (giriş dahil, "Ekle" hariç; `eval/sure.json`). Elle giriş süresi henüz ölçülmedi, bu yüzden tasarruf oranı yazılmadı.
+
 Hesap örneği (testlerde): 4 gün × 384,40 = 1.537,60 TL yakıt; + 1.742,00 TL HGS ve otopark = 3.279,60 TL.
 
 ## Testler
@@ -87,7 +92,7 @@ Hesap örneği (testlerde): 4 gün × 384,40 = 1.537,60 TL yakıt; + 1.742,00 TL
 npm test
 ```
 
-82 test: hesaplama, takvim ve tatiller, yakıt tablosu, sunucu güvenliği, agent döngüsü (sahte modelle), gizli bilgi taraması ve gerçek tarayıcıyla sahte form ve arayüz. Sahte formun zor hâli gerçek sitede görülen sorunları taklit eder: girişten sonra ana sayfaya atar (bir hâlinde yalnızca kapalı menüdeki bağlantıyı kabul eder), seçili masraf tipini siler, proje listesini parça parça yükler, ana sayfasında hiç yüklenmeyen gömülü bir video bulundurur, giriş ekranını girişten sonra da sayfada bırakır. Form testleri yasak düğmelere hiç basılmadığını da denetler. Diğer komutlar:
+86 test: hesaplama, son iş günü hatırlatması, takvim ve tatiller, yakıt tablosu, sunucu güvenliği, agent döngüsü (sahte modelle), gizli bilgi taraması ve gerçek tarayıcıyla sahte form ve arayüz. Sahte formun zor hâli gerçek sitede görülen sorunları taklit eder: girişten sonra ana sayfaya atar (bir hâlinde yalnızca kapalı menüdeki bağlantıyı kabul eder), seçili masraf tipini siler, proje listesini parça parça yükler, ana sayfasında hiç yüklenmeyen gömülü bir video bulundurur, giriş ekranını girişten sonra da sayfada bırakır. Form testleri yasak düğmelere hiç basılmadığını da denetler. Diğer komutlar:
 
 | Komut | İş |
 |---|---|

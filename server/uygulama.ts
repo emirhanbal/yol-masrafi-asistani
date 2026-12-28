@@ -5,10 +5,12 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import multer from 'multer'
 import { z } from 'zod'
 import { formVerisi, hesapla } from '../shared/masraf.ts'
+import { bugun } from '../shared/takvim.ts'
 import { belgeOku, type ModelCagrisi } from './agent.ts'
 import { ayar, GORSELLER, KOK } from './ayar.ts'
 import { gecmiseEkle, gecmisOku, gecmistenSil, hafizaGuncelle, hafizaOku, izleriOku, projeListesiOku, projeListesiYaz } from './depo.ts'
 import { FormDoldurucu } from './form.ts'
+import { SAAT, sonrakiGun, windowsZamanlayici, type Zamanlayici } from './hatirlatma.ts'
 import { adresAra, rotaHesapla } from './harita.ts'
 import { ilceler, yakitFiyatlari } from './yakit.ts'
 
@@ -43,7 +45,8 @@ function eskiGorselleriSil() {
   }
 }
 
-export function uygulamaKur(secenek: { cagri?: ModelCagrisi; gorunmezForm?: boolean } = {}) {
+export function uygulamaKur(secenek: { cagri?: ModelCagrisi; gorunmezForm?: boolean; zamanlayici?: Zamanlayici } = {}) {
+  const zamanlayici = secenek.zamanlayici ?? windowsZamanlayici
   eskiGorselleriSil()
   const app = express()
   // Sahte formdaki örnek projeler gerçek listeye karışmaz.
@@ -71,6 +74,19 @@ export function uygulamaKur(secenek: { cagri?: ModelCagrisi; gorunmezForm?: bool
   app.get('/api/gecmis', (_q, s) => void s.json(gecmisOku()))
   app.post('/api/gecmis', (q, s) => void s.json(gecmiseEkle(Girdi.parse(q.body))))
   app.delete('/api/gecmis/:id', (q, s) => void s.json(gecmistenSil(q.params.id)))
+  const hatirlatma = async () => ({ destek: zamanlayici.destek, acik: zamanlayici.destek && (await zamanlayici.acikMi()), sonraki: sonrakiGun(bugun()), saat: SAAT })
+  app.get('/api/hatirlatma', async (_q, s) => void s.json(await hatirlatma()))
+  app.put('/api/hatirlatma', async (q, s) => {
+    const { acik } = z.object({ acik: z.boolean() }).parse(q.body)
+    if (!zamanlayici.destek) throw new Error('Hatırlatma yalnızca Windows’ta çalışır')
+    if (acik !== (await zamanlayici.acikMi())) await (acik ? zamanlayici.ac() : zamanlayici.kapat())
+    s.json(await hatirlatma())
+  })
+  app.post('/api/hatirlatma/dene', async (_q, s) => {
+    if (!(await hatirlatma()).acik) throw new Error('Önce hatırlatmayı aç')
+    await zamanlayici.dene()
+    s.json(await hatirlatma())
+  })
   app.get('/api/izler', (_q, s) => void s.json(izleriOku()))
 
   app.get('/api/ilceler', async (q, s) => {

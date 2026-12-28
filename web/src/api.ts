@@ -6,6 +6,7 @@ import type { YakitOzeti } from '../../server/yakit.ts'
 import type { KalemTuru, MasrafGirdisi } from '../../shared/masraf.ts'
 import type { GecmisTalep } from '../../shared/sablon.ts'
 
+export type HatirlatmaDurumu = { destek: boolean; acik: boolean; sonraki: string; saat: string }
 export type { FormDurumu, Hafiza, Iz, Nokta, Okuma, ProjeListesi, Rota, YakitOzeti }
 
 async function iste<T>(yol: string, secenek?: RequestInit): Promise<T> {
@@ -30,6 +31,9 @@ export const api = {
   gecmis: () => iste<GecmisTalep[]>('/gecmis'),
   gecmisEkle: (g: MasrafGirdisi) => gonder<GecmisTalep[]>('/gecmis', g),
   gecmisSil: (id: string) => iste<GecmisTalep[]>(`/gecmis/${id}`, { method: 'DELETE' }),
+  hatirlatma: () => iste<HatirlatmaDurumu>('/hatirlatma'),
+  hatirlatmaYaz: (acik: boolean) => gonder<HatirlatmaDurumu>('/hatirlatma', { acik }, 'PUT'),
+  hatirlatmaDene: () => gonder<HatirlatmaDurumu>('/hatirlatma/dene', {}),
   izler: () => iste<Iz[]>('/izler'),
   ilceler: (il: string) => iste<{ id: string; ad: string }[]>(`/ilceler?il=${il}`),
   yakit: (p: { yil: number; ay: number; il: string; ilce: string; yakit: string }) =>

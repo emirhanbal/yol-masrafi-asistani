@@ -17,6 +17,7 @@ Aylık yol masrafı talebi giren ben ve benim gibi çalışanlar.
 8. Birden çok görsel almalı, forma ilk seçileni yüklemeli.
 9. Masraf sitesini açmalı; girişi ben yapmalıyım. Masraf Talepleri > Talep Ekle ile formu doldurmalı.
 10. Renkli, animasyonlu, kolay bir arayüz sunmalı.
+11. Her ayın son iş günü masraf talebini masaüstü bildirimiyle hatırlatmalı (28.12.2026 isteğiyle eklendi).
 
 ## Kapsam dışı
 Ekle / Kaydet / Onay (elle), kalan görselleri güncellemeyle yükleme, şifre saklama.

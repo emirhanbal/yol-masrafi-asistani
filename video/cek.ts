@@ -20,8 +20,13 @@ const G = 1360
 const Y = 765
 type Kare = { dosya: string; x: number; y: number }
 const sahneler: Record<string, Kare[]> = {}
+let hatirlatmaAcik = false
 
-const { app, form } = uygulamaKur({ gorunmezForm: true })
+const { app, form } = uygulamaKur({
+  gorunmezForm: true,
+  // Çekim, bilgisayardaki gerçek hatırlatmaya dokunmaz.
+  zamanlayici: { destek: true, acikMi: async () => hatirlatmaAcik, ac: async () => { hatirlatmaAcik = true }, kapat: async () => { hatirlatmaAcik = false }, dene: async () => {} },
+})
 const sunucu = await new Promise<ReturnType<typeof app.listen>>((r) => {
   const s = app.listen(0, '127.0.0.1', () => r(s))
 })
@@ -129,6 +134,13 @@ await kare('gecmis', dugme('Şablon yap'))
 await dugme('Şablon yap').click()
 await kaydir(bolum(2), 90)
 await kare('gecmis', s.getByText('talebindeki düzene göre işaretlendi'), 900)
+
+const anahtar = s.getByRole('switch', { name: 'Ayın son iş günü hatırlat' })
+await anahtar.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+await kare('hatirlatma', anahtar)
+await anahtar.click()
+await s.getByText('Sıradaki:').waitFor()
+await kare('hatirlatma', anahtar)
 
 writeFileSync(join(import.meta.dirname, 'assets', 'sahneler.json'), JSON.stringify({ yapayZeka: !!ayar.geminiAnahtar, sahneler }, null, 2))
 await form.kapat()

@@ -12,7 +12,7 @@
     "build": "vite build",
     "typecheck": "tsc",
     "test": "vite build --logLevel error && vitest run",
-    "test:hizli": "vitest run tests/hesap.test.ts tests/sunucu.test.ts tests/agent.test.ts tests/tarama.test.ts",
+    "test:hizli": "vitest run tests/hesap.test.ts tests/sunucu.test.ts tests/agent.test.ts tests/tarama.test.ts tests/hatirlatma.test.ts",
     "test:form": "vitest run tests/form.test.ts tests/arayuz.test.ts",
     "eval": "node eval/calistir.ts",
     "eval:gorseller": "node eval/gorsel-uret.ts",

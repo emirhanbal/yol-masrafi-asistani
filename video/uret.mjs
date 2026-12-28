@@ -9,6 +9,11 @@ const sonucYolu = join(D, '../eval/sonuc.json')
 const olcum = existsSync(sonucYolu) ? JSON.parse(readFileSync(sonucYolu, 'utf8')).ozet : null
 const puan = (y) => olcum?.find((o) => o.yontem === y)?.tutar.split(' ')[0]
 
+const sure = JSON.parse(readFileSync(join(D, '../eval/sure.json'), 'utf8'))
+const sirali = [...sure.uygulamaSaniye].sort((a, b) => a - b)
+const ortanca = sirali[Math.floor(sirali.length / 2)]
+const dkSn = (s) => `${Math.floor(s / 60)} dk ${s % 60} sn`
+
 const S = [
   { tur: 'baslik', sure: 5, baslik: 'Yol Masrafı Asistanı', alt: 'Aylık yol masrafı talebi, baştan sona', yazi: 'Her ay aynı iş: günleri yaz, yakıtı hesapla, fişleri topla, formu doldur.' },
   { ad: 'gunler', sure: 9, no: 1, baslik: 'Proje ve günler', yazi: 'Projeyi yazarken öneriler gelir. Tek dokunuşla bütün çarşambalar; tatiller atlanır.' },
@@ -17,6 +22,8 @@ const S = [
   { ad: 'fis', sure: 11, no: 4, baslik: 'HGS ve otopark', yazi: yapayZeka ? 'Yapay zekâ tutarı okur, sen onaylarsın. Onaysız tutar toplama girmez.' : 'Fişi ekle, tutarı yaz, onayla. Onaysız tutar toplama girmez.' },
   { ad: 'form', sure: 12, no: 5, baslik: 'Form', yazi: 'Girişi sen yaparsın. Form dolar ve durur; Ekle düğmesine yalnızca sen basarsın.' },
   { ad: 'gecmis', sure: 7, no: 6, baslik: 'Sonraki ay', yazi: 'Son talebin şablon olur: proje, km ve günler hazır gelir, sen yalnızca kontrol edersin.' },
+  { ad: 'hatirlatma', sure: 8, no: 7, baslik: 'Hatırlatma', yazi: 'Ayın son iş günü masaüstü bildirimi gelir. Uygulama kapalıyken de çalışır.' },
+  { tur: 'sure', sure: 6, yazi: `Gerçek sitede ${sirali.length} denemenin ortancası: ${dkSn(ortanca)}, giriş dahil.` },
   ...(puan('agent')
     ? [{ tur: 'olcum', sure: 6, yazi: `Uydurma belgelerde kuruşu kuruşuna doğru tutar: tek istekle ${puan('tek')}, agent ile ${puan('agent')}.` }]
     : []),
@@ -44,6 +51,14 @@ S.forEach((s, i) => {
     }
     ic = `<div class="orta"><h2>Doğru okunan tutar</h2>${cubuk('tek', 'Tek istek')}${cubuk('agent', 'Agent')}</div>`
     for (const y of ['tek', 'agent']) tl.push(`tl.fromTo('#${id}-${y}',{scaleX:0},{scaleX:1,duration:1.2,ease:'power3.out'},${s.bas + 0.9})`)
+  } else if (s.tur === 'sure') {
+    // Elle süre yalnızca kullanıcı bildirdiyse gösterilir; uydurulmaz.
+    const elle = sure.elleDakika ? sure.elleDakika * 60 : null
+    const enUzun = Math.max(elle ?? 0, ortanca)
+    const cubuk = (y, ad, sn) => `<div class="cubuk ${y}"><span>${ad}</span><div class="ray"><i id="${id}-${y}" style="width:${(sn / enUzun) * 100}%"></i></div><b>${y === 'tek' ? sure.elleDakika + ' dk' : dkSn(sn)}</b></div>`
+    ic = `<div class="orta suren"><h2>Bir talep ne kadar sürüyor?</h2>${elle ? cubuk('tek', 'Elle', elle) + cubuk('agent', 'Uygulamayla', ortanca) : `<h1 id="${id}-h">${dkSn(ortanca)}</h1><p>En kısa deneme ${dkSn(sirali[0])}</p>`}</div>`
+    if (elle) for (const y of ['tek', 'agent']) tl.push(`tl.fromTo('#${id}-${y}',{scaleX:0},{scaleX:1,duration:1.2,ease:'power3.out'},${s.bas + 0.9})`)
+    else tl.push(`tl.fromTo('#${id}-h',{y:50,opacity:0},{y:0,opacity:1,duration:.8,ease:'power3.out'},${s.bas + 0.6})`)
   } else if (s.tur) {
     ic = `<div class="orta"><h1 id="${id}-h">${s.baslik}</h1><p>${s.alt}</p></div><div class="yol"><div class="serit"></div><svg id="${id}-araba" class="araba" viewBox="0 0 64 30"><path d="M4 20c0-5 3-7 9-8l8-7c2-2 4-2 7-2h9c4 0 6 1 9 4l5 5c7 1 10 3 10 8v2H4z" fill="#ff5b45"/><path d="M22 11l5-5h6v5zM36 6h3c2 0 3 1 5 3l2 2H36z" fill="#d8f0ff"/><circle cx="17" cy="23" r="6" fill="#111b26" stroke="#cfd8e0" stroke-width="2"/><circle cx="48" cy="23" r="6" fill="#111b26" stroke="#cfd8e0" stroke-width="2"/></svg></div>`
     tl.push(`tl.fromTo('#${id}-h',{y:50,opacity:0},{y:0,opacity:1,duration:.8,ease:'power3.out'},${s.bas + 0.3})`)
@@ -60,6 +75,10 @@ S.forEach((s, i) => {
       tl.push(j ? `tl.to('#${id}-i',${yer},duration:.9,ease:'power2.inOut'},${(b + 0.35).toFixed(3)})` : `tl.fromTo('#${id}-i',{x:762,y:770},${yer},duration:1.1,ease:'power2.inOut'},${b.toFixed(3)})`)
       if (j < kareler.length - 1) tl.push(`tl.to('#${id}-i',{scale:.8,duration:.12,yoyo:true,repeat:1},${(b + adim - 0.3).toFixed(3)})`)
     })
+    if (s.ad === 'hatirlatma') {
+      ic += `<div class="bildirim" id="${id}-b"><svg viewBox="0 0 64 30"><path d="M4 20c0-5 3-7 9-8l8-7c2-2 4-2 7-2h9c4 0 6 1 9 4l5 5c7 1 10 3 10 8v2H4z" fill="#ff5b45"/><circle cx="17" cy="23" r="6" fill="#111b26" stroke="#cfd8e0" stroke-width="2"/><circle cx="48" cy="23" r="6" fill="#111b26" stroke="#cfd8e0" stroke-width="2"/></svg><div><small>Yol Masrafı Asistanı</small><b>Masraf talebi zamanı</b><p>Ağustos 2026 yol masrafını girmeyi unutma.</p><span>Uygulamayı aç</span></div></div>`
+      tl.push(`tl.fromTo('#${id}-b',{x:900},{x:0,duration:.7,ease:'power3.out'},${s.bas + 4.6})`)
+    }
   }
   html.push(`<section id="${id}" class="clip sahne ${s.tur ?? 'ekran'}" style="z-index:${i + 1}" data-start="${s.bas}" data-duration="${sure}" data-track-index="${i % 2}">${ic}<p class="altyazi"><span>${s.yazi}</span></p></section>`)
   if (i) tl.push(`tl.fromTo('#${id}',{yPercent:100},{yPercent:0,duration:${GECIS},ease:'power3.inOut'},${s.bas})`)
@@ -90,6 +109,9 @@ h1{font-size:150px;font-weight:850;letter-spacing:-.02em;line-height:1.05;margin
 .imlec{position:absolute;left:0;top:0;width:46px;transform-origin:0 0}
 .altyazi{position:absolute;left:0;right:0;bottom:22px;margin:0;text-align:center;font-size:40px;font-weight:650;line-height:1.35}
 .altyazi span{display:inline-block;background:#14263a;color:#fff;padding:10px 30px 8px;border-radius:12px}
+.suren h1{font-size:190px;color:#00704a}
+.bildirim{position:absolute;right:150px;bottom:150px;width:760px;display:flex;gap:26px;background:#1d2733;color:#fff;border-radius:18px;padding:28px 32px;box-shadow:0 24px 60px #0007;font-size:32px}
+.bildirim svg{width:120px;flex:none;align-self:flex-start;margin-top:14px}.bildirim small{color:#b9c8d6;font-size:26px}.bildirim b{display:block;font-size:40px;margin:4px 0}.bildirim p{margin:0 0 18px}.bildirim span{display:inline-block;background:#3a4856;border-radius:8px;padding:8px 26px 5px}
 .cubuk{display:grid;grid-template-columns:330px 1fr 190px;gap:34px;align-items:center;font-size:56px;margin-bottom:44px}
 .ray{height:70px;background:#c3d7e6;border-radius:10px;overflow:hidden}.ray i{display:block;height:100%;background:#5b7690;transform-origin:0 50%}.agent .ray i{background:#00704a}
 </style></head>

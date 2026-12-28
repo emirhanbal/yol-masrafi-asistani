@@ -3,6 +3,7 @@ import { useEffect, useState, type RefObject } from 'react'
 import { formVerisi, type MasrafGirdisi, type MasrafSonucu } from '../../shared/masraf.ts'
 import { kurusYaz, tl } from '../../shared/para.ts'
 import { bugun, trTarih } from '../../shared/takvim.ts'
+import { Hatirlatma } from './Hatirlatma.tsx'
 import { api, type FormDurumu, type Hafiza } from './api.ts'
 
 type P = {
@@ -112,6 +113,7 @@ export function Ozet({ girdi, sonuc, bekleyen, gorselId, formUrlVar, hafiza, haf
             </motion.div>
           )}
         </AnimatePresence>
+        <Hatirlatma />
         <details>
           <summary>Süre karşılaştırması</summary>
           <label className="alan">Elle girerken kaç dakika sürüyordu?<span className="birimli"><input type="number" min="0" max="600" defaultValue={hafiza?.elleDakika || ''} key={hafiza ? 'h' : 'y'} onBlur={(e) => hafizaYaz({ elleDakika: Number(e.target.value) || 0 })} /><i>dk</i></span></label>

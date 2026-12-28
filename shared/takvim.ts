@@ -30,6 +30,9 @@ export function isGunu(iso: string): boolean {
   return !t || t.yarim === true
 }
 
+/** Ayın son iş günü; hafta sonu ve tam gün tatiller atlanır. */
+export const sonIsGunu = (yil: number, ay: number) => ayGunleri(yil, ay).findLast(isGunu)!
+
 /** Ör. o aydaki tüm çarşambalar (gun = 2), tatiller atlanmış. */
 export const tumGunler = (yil: number, ay: number, gun: number) =>
   ayGunleri(yil, ay).filter((g) => haftaGunu(g) === gun && isGunu(g))

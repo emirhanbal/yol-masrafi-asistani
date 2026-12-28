@@ -216,3 +216,11 @@ summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
+.hatirlatma { background: var(--kagit); border-radius: 12px; padding: 12px 16px; }
+.hatirlatma label { display: flex; align-items: center; gap: 12px; font-weight: 650; cursor: pointer; }
+.hatirlatma p { margin: 6px 0 0; }
+.hatirlatma [role=switch] { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; padding: 0; border: 0; border-radius: 13px; background: var(--soluk); position: relative; cursor: pointer; transition: background .2s; }
+.hatirlatma [role=switch]::before { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: translate .2s; }
+.hatirlatma [role=switch]:checked { background: var(--otoyol); }
+.hatirlatma [role=switch]:checked::before { translate: 18px 0; }
+.hatirlatma [role=switch]:focus-visible { outline: 3px solid var(--sari); outline-offset: 2px; }

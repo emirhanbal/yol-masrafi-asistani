@@ -1,0 +1,11 @@
+{
+  "aciklama": "Gerçek sitede bir talebi hazırlayıp formu doldurma süresi (saniye); giriş dahil, Ekle ve Kaydet hariç. elleDakika: kullanıcının kendi süresi, bilinmiyorsa null.",
+  "uygulamaSaniye": [
+    413,
+    120,
+    99,
+    245,
+    121
+  ],
+  "elleDakika": null
+}

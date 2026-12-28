@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, type Iz } from './api.ts'
 
-const AD: Record<Iz['tur'], string> = { agent: 'Fiş okuma', form: 'Form doldurma', yakit: 'Yakıt fiyatı', rota: 'Rota' }
+const AD: Record<Iz['tur'], string> = { agent: 'Fiş okuma', form: 'Form doldurma', yakit: 'Yakıt fiyatı', rota: 'Rota', hatirlatma: 'Hatırlatma' }
 
 export function Izler() {
   const [izler, setIzler] = useState<Iz[] | null>(null)

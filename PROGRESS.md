@@ -78,3 +78,9 @@
 - İki yol da benzetimde masraf sayfasına vardı. İz artık her adımda sayfa adını ve saniyeyi de yazıyor.
 - **Asıl neden sonradan bulundu:** Node'un `.env` okuyucusu tırnaksız değerde `#`ten sonrasını yorum sayıyor. `https://site/#/sayfa` adresi `https://site/` olarak okunuyordu; uygulama ana sayfayı masraf sayfası sanıp bekliyordu. Önceki üç düzeltme bu yüzden işe yaramadı. Adres artık dosyadan tam okunuyor ve testi var.
 - Ders: testler adresi doğrudan verdiği için ayar okuma hiç sınanmamıştı. İzlere sayfa adı yazılsaydı ilk denemede görülürdü.
+
+**Hatırlatma ve süre**
+- İstek üzerine ayın son iş günü masaüstü bildirimi eklendi. Uygulama kapalıyken de çalışması için Windows Görev Zamanlayıcı seçildi; hafta içi her gün 10:00'da kısa bir denetim yapılıyor, çünkü zamanlayıcı resmi tatilleri bilmiyor. Kullanıcı açmadan kurulmuyor.
+- Gerçek bilgisayarda geçici bir görevle denendi: görev çalıştı ve Windows bildirimi kabul etti. Bildirimdeki "Uygulamayı aç" düğmesi elle denenmedi.
+- Uygulama zaten açıkken yeniden başlatılırsa artık hata vermek yerine sayfası açılıyor.
+- Süre: gerçek sitedeki 5 denemenin ortancası 2 dk 1 sn (`eval/sure.json`). Elle süre ölçülmediği için karşılaştırma yapılmadı; tahminî bir oran yazılmadı.

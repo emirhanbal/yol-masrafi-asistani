@@ -15,5 +15,5 @@
     "resolveJsonModule": true,
     "noUnusedLocals": true
   },
-  "include": ["shared", "server", "web", "tests", "eval", "video", "vite.config.ts"]
+  "include": ["shared", "server", "web", "tests", "eval", "video", "scripts", "vite.config.ts"]
 }
